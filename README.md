@@ -1,41 +1,50 @@
-# أرشيف البكرة — Bakra Archive
+# أرشيف البكرة — Bakra Archive (v2)
 
-> **منصة عربية لاستكشاف ومشاهدة الأفلام التعليمية والوثائقية النادرة من عشرينيات حتى ثمانينيات القرن العشرين (1920–1989).**
+> **منصة ثنائية اللغة (عربي RTL / إنجليزي LTR) لاستكشاف الأفكار غير المطروقة والتجارب النفسية والاجتماعية النادرة والحوارات الفلسفية العميقة وألغاز العلوم وتاريخ التقنية — مع ترجمة حية بالعربية والإنجليزية.**
 >
-> *An Arabic-first (RTL) vintage cinema web app for discovering and watching rare public-domain 16mm educational films from the 1920s–1980s, powered by the Internet Archive.*
+> *A bilingual (Arabic RTL / English LTR) mind-expanding cinema web app for discovering rare psychology experiments, social & media critiques, philosophical dialogues, unconventional ideas, science mysteries, and computing history — complete with live synced Arabic & English captions.*
+
+**الموقع المباشر / Live Site:** [https://its-zain-dev.github.io/bakra-archive/](https://its-zain-dev.github.io/bakra-archive/)
 
 ---
 
 ## نظرة عامة (بالعربية)
 
-**أرشيف البكرة** هو جهاز عرض سينمائي رقمي مستوحى من بكرات 16مم وقاعات العرض التعليمية الكلاسيكية. يتيح لك التصفح العشوائي غير المكرر عبر **116 فيلماً تعليمياً نادراً وموثقاً** (مع إمكانية **الاستكشاف المباشر** من أرشيف الإنترنت)، مرفقاً ببطاقة فهرس عربية تشرح ما يعلّمه كل فيلم ومصدره الأصلي.
+**أرشيف البكرة (الإصدار الثاني v2)** هو خزنة معرفية سينمائية مصممة بروح قاعات العرض الكلاسيكية وشاشات البث الأرشيفية، مخصصة لتقديم **97 عرضاً معرفياً نادراً وموثقاً** (محاضرات تاريخية، تجارب نفسية واجتماعية، حوارات فلسفية، وأفلام وثائقية فكرية من `Internet Archive` و`YouTube`) — لتخرج من كل مشاهدة بفكرة جديدة تغيّر نظرتك، مع بطاقة فهرس ثنائية اللغة تلخّص «الفكرة الجديدة التي ستخرج بها».
 
-### أبرز المزايا
-- **116 بكرة تعليمية موثّقة (1920–1988):** موزعة بتوازن عبر جميع العقود (`1920s` حتى `1980s`) وستة مجالات رئيسية: **العلوم، التقنية، الفضاء، المجتمع، الصناعة، والصحة** (53 فيلماً بالأبيض والأسود و63 فيلماً ملوّناً)، مع عناوين وملخصات عربية مكتوبة بعناية.
-- **وضعان للتشغيل:**
-  - **مختارات موثقة (`Curated`):** تشغيل فوري من الفهرس المحلّي الموثّق `data/films.json`.
-  - **استكشاف مباشر من الأرشيف (`Live`):** استعلام مباشر من المتصفح عبر واجهة البحث المتقدم في `archive.org` مع تخزين مؤقت في الذاكرة ورجوع سلس للمختارات عند تعذّر الاتصال.
-- **تصفية فورية وتجربة عرض أصيلة:** تصفية حسب العقد والمجال وخيار «أبيض وأسود فقط»، ومؤثرات بصرية اختيارية (أبيض وأسود، خطوط شاشة CRT، سيبيا أرشيفي، ووضع السينما)، وتأثير تشويش CRT عابر عند تبديل البكرات.
-- **سجل الجلسة والمحفوظات والمشاركة:** شريط بكرات 16مم للعودة السريعة إلى ما شاهدته، وقائمة «المحفوظات» المخزّنة محلياً في `localStorage`، وروابط مباشرة قابلة للمشاركة عبر `?film=<archive_id>`.
+### أبرز مزايا الإصدار v2
+- **97 عرضاً معرفياً نادراً وموثقاً مباشرةً:**
+  - **67 فيلماً من Internet Archive** (تعمل مباشرةً عبر مشغّل `<video>` مع رجوع تلقائي لـ iframe عند الحاجة)، منها **28 فيلماً بنصوص صوتية CORS موثّقة** (`41.8%` من أفلام الأرشيف) تدعم الترجمة الحية.
+  - **30 عرضاً مختاراً من YouTube** موثّقة وقابلة للتضمين مع دعم ترجمة YouTube المدمجة.
+  - **20 عرضاً بالأبيض والأسود و77 ملوّناً**، تشمل جميع الحقب: `classic` (≤1969: 29)، `1970s` (15)، `1980s` (15)، `1990s` (7)، `2000s+` (31).
+- **ستة مجالات فكرية متوازنة:**
+  1. **علم النفس والسلوك (`psychology` — 16):** تجارب السلوك البشري، الدوافع اللاواعية، الإدراك، والمقابلات النفسية التاريخية.
+  2. **المجتمع والإعلام (`society` — 16):** الدعاية، التشكيل الإعلامي، الديناميكيات الاجتماعية، والمدن والمجتمعات.
+  3. **الفلسفة والوعي (`philosophy` — 16):** حوارات نادرة مع كبار الفلاسفة والمفكرين حول الوعي واللغة والحرية والهوية.
+  4. **أفكار غير مطروقة (`ideas` — 16):** تفكير النظم، نظرية الألعاب، السبرانيطيقا، والأنماط الإبداعية غير التقليدية.
+  5. **ألغاز العلوم (`science` — 17):** محاضرات ريتشارد فاينمان وكارل ساغان، الأطر المرجعية، الهندسة الطوبولوجية، وعجائب الفيزياء والإدراك.
+  6. **تاريخ التقنية والأفكار (`tech` — 16):** عروض دوغلاس إنجلبارت، كلود شانون، مختبرات بيل، آلات التفكير المبكرة، وجذور الحوسبة الحديثة.
+- **واجهة ثنائية اللغة بالكامل (عربي / EN):** تبديل فوري بين العربية (`RTL`) والإنجليزية (`LTR`) يشمل جميع عناصر الواجهة وبطاقة الفكرة وخلاصة المشاهدة (`arTakeaway` / `enTakeaway`) والملخصات (`arSummary` / `description`) مع حفظ التفضيل محلياً.
+- **محرك الترجمة الحية (AR + EN Live Captions):**
+  - يجلب ملفات `.vtt` و`.srt` مباشرة عبر `cors.archive.org` ويحلّلها بدقة زمنية متزامنة مع مشغّل `<video>`.
+  - يترجم الجمل القادمة استباقياً (Lookahead Batched Translation) إلى العربية مع تخزين مؤقت دائم (`localStorage` LRU) لعدم إعادة الترجمة عند التكرار.
+  - أربعة أوضاع فورية عبر شريط التحكم أو مفتاح `V`: **إيقاف (`off`)**، **عربي (`ar`)**، **إنجليزي (`en`)**، و**ثنائي اللغة (`عربي + EN`)**.
+- **وضعان للاستكشاف:**
+  - **مختارات عميقة (`Curated`):** تشغيل فوري من الفهرس الموثّق `data/films.json`.
+  - **استكشاف مباشر من الأرشيف (`Live`):** بحث حي من المتصفح عبر واجهة `archive.org` مع تخزين مؤقت في الذاكرة.
+- **تجربة عرض سينمائية وأدوات إنتاجية:** تصفية حسب الحقبة والمجال وخيار «أبيض وأسود فقط»، مؤثرات بصرية اختيارية (أبيض وأسود، خطوط شاشة CRT، سيبيا أرشيفي، وضع السينما)، شريط سجل الجلسة، قائمة «المحفوظات» المحلية، ومشاركة روابط مباشرة عبر `?film=<id>`.
 - **اختصارات لوحة المفاتيح (تعمل بالعربية والإنجليزية):**
-  - `Space` أو `R`: بكرة عشوائية جديدة
-  - `→` / `←`: البكرة السابقة / التالية في سجل الجلسة (متوافقة مع RTL)
+  - `Space` أو `R`: فكرة / بكرة عشوائية جديدة
+  - `→` / `←`: البكرة السابقة / التالية في سجل الجلسة (متكيفة مع RTL/LTR)
+  - `V`: تبديل وضع الترجمة الحية (CC)
   - `S`: حفظ أو إزالة البكرة الحالية
   - `B`: تبديل فلتر الأبيض والأسود
   - `C`: تبديل خطوط شاشة CRT
-  - `T`: تبديل وضع السينما
+  - `T`: تبديل وضع السينما المركّز
   - `Esc`: إغلاق النوافذ الجانبية أو الخروج من وضع السينما
 
-### مصادر الأفلام (الملكية العامة)
-تُبث جميع الأفلام مباشرةً من خوادم **[Internet Archive](https://archive.org/details/movies)** ضمن الملكية العامة والأرشيف المفتوح، من خمس مجموعات تعليمية وتاريخية معتمدة:
-- **Prelinger Archives** (`prelinger` — 55 بكرة): أفلام الفصول الدراسية والتوعية الاجتماعية والعلوم الصناعية.
-- **FedFlix / NARA** (`fedflix` — 26 بكرة): أفلام تعليمية ووثائقية حكومية أمريكية تاريخية.
-- **A/V Geeks** (`avgeeks` — 21 بكرة): أفلام مدرسية وصحية وتربوية نادرة على شرائط 16مم.
-- **Computer Chronicles** (`computerchronicles` — 8 بكرات): حلقات تاريخية عن بدايات الحاسوب الشخصي في الثمانينيات.
-- **NASA Archives** (`nasa` — 6 بكرات): أفلام وثائقية رسمية حول استكشاف الفضاء وبرامج أبولو ومكوك الفضاء.
-
 ### التشغيل محلياً
-نظراً لأن المشروع يستخدم وحدات JavaScript القياسية (`ES Modules`) ويقرأ ملف `data/films.json` عبر `fetch`، شغّله عبر أي خادم HTTP محلي بسيط من داخل مجلد المشروع:
+نظراً لأن المشروع يستخدم وحدات JavaScript القياسية (`ES Modules`) بدون أدوات بناء ويقرأ ملف `data/films.json` عبر `fetch`، شغّله عبر أي خادم HTTP محلي من داخل مجلد المشروع:
 
 ```bash
 # باستخدام Python 3
@@ -47,14 +56,17 @@ npx --yes serve -l 8080 .
 
 ثم افتح المتصفح على `http://localhost:8080`.
 
-### تحديث فهرس الأفلام (`scripts/fetch-films.mjs`)
-يتضمن المشروع سكربت Node.js (إصدار 22+) يتحقق من معرّفات الأفلام مباشرةً عبر واجهة Internet Archive (`advancedsearch.php` و`metadata/<id>`) ويحدّث ملف `data/films.json`:
+### تحديث والتحقق من الفهرس (`scripts/fetch-films.mjs`)
+يتضمن المشروع سكربت Node.js (إصدار 22+) يتحقق مباشرةً من صلاحية جميع عناصر Internet Archive (ملفات `.mp4` ونصوص `.vtt`/`.srt` عبر `cors.archive.org`) وYouTube (`oEmbed`):
 
 ```bash
-# إعادة بناء الفهرس الموثّق (116 بكرة) مع التحقق المباشر وتحديث المدد والبيانات
+# التحقق المباشر بدون تعديل الملف
+node scripts/fetch-films.mjs --dry-run
+
+# التحقق وتحديث data/films.json في مكانه
 node scripts/fetch-films.mjs
 
-# بناء الفهرس مع اكتشاف وإضافة أفلام تعليمية جديدة تلقائياً من الأرشيف
+# التحقق مع اكتشاف وإضافة عروض جديدة من Internet Archive
 node scripts/fetch-films.mjs --discover
 ```
 
@@ -62,49 +74,61 @@ node scripts/fetch-films.mjs --discover
 
 ## English Overview
 
-**Bakra Archive (أرشيف البكرة)** is a zero-build, vanilla HTML/CSS/ES-Module web application designed in a warm 16mm archival Telecine aesthetic for exploring rare vintage educational films (`1920`–`1989`) streamed directly from the **Internet Archive**.
+**Bakra Archive v2 (أرشيف البكرة)** is a zero-build, vanilla HTML/CSS/ES-Module bilingual web app styled in a warm 16mm archival Telecine aesthetic. It curates **97 live-verified, non-mainstream mind-expanding films, psychology experiments, philosophical dialogues, and lectures** streamed from **Internet Archive** and **YouTube**, featuring a full **Arabic RTL / English LTR** UI switch and a **Live Synced AR+EN Captions Engine**.
+
+**Live GitHub Pages Deployment:** [https://its-zain-dev.github.io/bakra-archive/](https://its-zain-dev.github.io/bakra-archive/)
+
+### Key Highlights (v2)
+- **Curated Mind-Expanding Vault (`97` live-verified videos):**
+  - **Sources:** `67` Internet Archive direct MP4 items (`69.1%`) + `30` embed-verified YouTube items (`30.9%`); `20` B&W / `77` Color.
+  - **6 Intellectual Domains:** `psychology` (16), `society` (16), `philosophy` (16), `ideas` (16), `science` (17), `tech` (16).
+  - **5 Eras:** `classic` ≤1969 (29), `1970s` (15), `1980s` (15), `1990s` (7), `2000s+` (31).
+  - Every entry includes curated bilingual titles (`arTitle` / `title`), key takeaways (`arTakeaway` / `enTakeaway`), and contextual summaries (`arSummary` / `description`).
+- **Full Bilingual AR / EN Interface (`js/i18n.js`):** Instant RTL/LTR toggle covering all controls, filters, index cards, drawers, modals, toasts, and keyboard hint labels (146 paired keys in both `ar` and `en`), persisted in `localStorage`.
+- **Live Synced AR+EN Captions Engine (`js/captions.js`):**
+  - `28/67` Archive.org videos (`41.8%`) ship with live-verified CORS `.vtt`/`.srt` transcripts fetched via `cors.archive.org`.
+  - Real-time cue synchronization against HTML5 `<video>.currentTime` with lookahead batched Arabic translation and persistent `localStorage` LRU caching.
+  - Four live modes (`off`, `ar`, `en`, `both` — toggleable via UI or the `V` key), plus built-in caption control parameters for YouTube embeds.
+- **Projector Console & Archival UX:** Era/category/B&W filters, optional B&W, CRT scanlines, Archival Sepia, and Theater modes, non-repeating random discovery, session history filmstrip, local saved reels drawer, and `?film=<id>` deep-link sharing.
 
 ### Project Structure
 
 ```text
 vintage-edu-tv/
-├── index.html               # Semantic RTL Arabic markup (44-ID DOM contract)
-├── styles.css               # Vanilla CSS 16mm projector & library index-card styling
+├── index.html               # Semantic bilingual RTL/LTR markup (58 DOM IDs, 82 data-i18n bindings)
+├── styles.css               # Vanilla CSS 16mm projector, index card, bilingual & live captions styling
 ├── data/
-│   └── films.json           # 116 live-verified vintage educational films with Arabic metadata
+│   └── films.json           # 97 live-verified mind-expanding videos (67 Archive.org + 30 YouTube)
 ├── js/
-│   ├── archive-api.js       # Curated loader (supports window.__PRELOADED_FILMS__) & live archive.org search client
-│   ├── state.js             # App state, non-repeating random pool, history stack & localStorage persistence
-│   └── app.js               # UI controller, CRT static transitions, filters, drawer/modal & keyboard shortcuts
+│   ├── i18n.js              # Arabic (RTL) / English (LTR) dictionary (146 keys) & document localization
+│   ├── captions.js          # WebVTT/SRT parser, CORS fetcher, live video cue sync & batched AR translation
+│   ├── archive-api.js       # Curated loader (supports window.__PRELOADED_FILMS__), media/subtitle resolver & live search
+│   ├── state.js             # App state, era/topic filters, non-repeating shuffle, history, saved & caption prefs
+│   └── app.js               # Main UI controller, hybrid <video>/iframe playback, CRT transitions & shortcuts
 ├── scripts/
-│   └── fetch-films.mjs      # Node 22 ESM catalog harvester & live archive.org verifier
+│   └── fetch-films.mjs      # Node 22 ESM hybrid Archive/YouTube catalog verifier & harvester
 └── README.md                # Bilingual documentation
 ```
 
-### Catalog Breakdown (`data/films.json`)
-- **Total:** `116` verified public-domain educational reels (`53` B&W, `63` Color)
-- **Decades:** `1920s` (7), `1930s` (14), `1940s` (20), `1950s` (23), `1960s` (20), `1970s` (14), `1980s` (18)
-- **Categories:** `science` (23), `tech` (23), `space` (22), `industry` (17), `health` (16), `society` (15)
-- **Collections:** `prelinger` (55), `fedflix` (26), `avgeeks` (21), `computerchronicles` (8), `nasa` (6)
-
 ### Running Locally
 
-No bundler or dependencies required — serve the directory with any static HTTP server:
+No build step or npm dependencies required — serve the folder over HTTP:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Visit `http://localhost:8080` (you can also deep-link to any Internet Archive item using `?film=<identifier>`, e.g. `?film=AIsforAtom1953`).
+Open `http://localhost:8080` (you can deep-link any item via `?film=<id>`).
 
-### Refreshing the Catalog
+### Verifying & Refreshing the Catalog
 
-Requires Node.js 22+ with outbound access to `https://archive.org`:
+Requires Node.js 22+ with outbound network access:
 
 ```bash
-node scripts/fetch-films.mjs            # Verify & rebuild curated 116-film catalog
-node scripts/fetch-films.mjs --discover # Also harvest additional verified educational films
+node scripts/fetch-films.mjs --dry-run   # Live-verify all 97 items without modifying data/films.json
+node scripts/fetch-films.mjs             # Verify & refresh data/films.json in place
+node scripts/fetch-films.mjs --discover  # Also discover and append additional Archive.org items
 ```
 
 ### Licensing & Attribution
-All embedded films and thumbnails are hosted and streamed by the [Internet Archive](https://archive.org) from public-domain and open-archive collections (`prelinger`, `avgeeks`, `FedFlix`, `computerchronicles`, `nasa`).
+Archival films, thumbnails, and transcripts are streamed directly from public-domain and open collections on the [Internet Archive](https://archive.org) alongside curated educational lectures embedded from [YouTube](https://www.youtube.com).

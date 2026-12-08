@@ -1,19 +1,33 @@
 /**
  * Main application controller for Bakra Archive (أرشيف البكرة)
- * Handles Archive.org playback, CRT static reel transitions, filtering,
- * Live Archive discovery, saved reels drawer, session history, share links,
- * visual projector effects, and RTL-aware keyboard shortcuts.
+ * Handles hybrid Internet Archive (<video> + live captions + iframe fallback)
+ * and YouTube playback, bilingual AR/EN RTL/LTR UI, CRT static transitions,
+ * era & topic filtering, Live Archive discovery, saved reels drawer,
+ * session history, share links, projector effects, and directional keyboard shortcuts.
  */
 
 import {
   loadCuratedFilms,
   fetchLiveArchiveFilms,
+  fetchFilmMediaInfo,
   getEmbedUrl,
-  getDetailsUrl,
-  getThumbnailUrl,
+  getYouTubeEmbedUrl,
+  getFilmThumbnailUrl,
+  getFilmSourceUrl,
   CATEGORIES,
   COLLECTIONS,
 } from './archive-api.js';
+
+import {
+  getLang,
+  isEnglish,
+  setLang,
+  t,
+  formatReelCount,
+  applyDocumentLanguage,
+} from './i18n.js';
+
+import { LiveCaptionController } from './captions.js';
 
 import {
   state,
@@ -44,7 +58,11 @@ import {
   getVisualEffects,
   setVisualEffect,
   toggleVisualEffect,
+  getCaptionMode,
+  setCaptionMode,
+  cycleCaptionMode,
   findFilmById,
+  deriveEra,
 } from './state.js';
 
 const STATIC_FLASH_MS = 320;
@@ -53,22 +71,38 @@ const MAX_VISIBLE_TOASTS = 3;
 
 let staticFlashTimer = null;
 let liveRequestToken = 0;
+let playRequestToken = 0;
+let mediaAbortController = null;
+let activeVideoToken = 0;
+let activeVideoFilm = null;
+let lastCaptionStatus = { state: 'idle', count: 0 };
+let lastPlaceholderKeys = null;
 
 /** @type {Record<string, HTMLElement | null>} */
 const dom = {};
+
+const captionController = new LiveCaptionController({
+  onCueChange: renderCaptionCue,
+  onStatusChange: renderCaptionStatus,
+});
 
 /* ---------- DOM Caching & Helpers ---------- */
 
 function cacheDomElements() {
   const ids = [
     'brand-logo',
+    'lang-toggle',
     'btn-open-saved',
     'saved-count',
     'btn-open-about',
     'source-mode-toggle',
     'player-stage',
     'tv-bezel',
+    'video-player',
     'video-iframe',
+    'live-captions-overlay',
+    'caption-line-ar',
+    'caption-line-en',
     'player-placeholder',
     'tv-static-overlay',
     'reel-year-stamp',
@@ -79,6 +113,8 @@ function cacheDomElements() {
     'btn-save-film',
     'btn-share-film',
     'btn-theater-mode',
+    'caption-mode-toggle',
+    'caption-status',
     'toggle-bw',
     'toggle-crt',
     'toggle-sepia',
@@ -93,9 +129,13 @@ function cacheDomElements() {
     'film-meta-category',
     'film-meta-collection',
     'film-meta-bw',
+    'film-takeaway-box',
+    'film-takeaway-text',
     'film-ar-summary',
+    'film-notes-label',
     'film-en-description',
     'film-archive-link',
+    'film-archive-link-text',
     'session-history-strip',
     'saved-drawer',
     'btn-close-saved',
@@ -113,32 +153,87 @@ function cacheDomElements() {
 }
 
 function getCategoryLabel(categoryKey) {
-  if (!categoryKey) return 'وثائقي تعليمي';
+  if (!categoryKey) return t('defaultCategoryLabel');
   const entry = CATEGORIES && CATEGORIES[categoryKey];
-  if (entry && entry.ar) return entry.ar;
+  if (entry) {
+    return isEnglish() ? entry.en || entry.ar : entry.ar || entry.en;
+  }
   return String(categoryKey);
 }
 
 function getCollectionLabel(collectionKey) {
-  if (!collectionKey) return 'أرشيف الإنترنت';
+  if (!collectionKey) return t('defaultCollectionLabel');
   const entry = COLLECTIONS && COLLECTIONS[collectionKey];
-  if (entry && entry.ar) return entry.ar;
-  if (entry && entry.en) return entry.en;
+  if (entry) {
+    return isEnglish() ? entry.en || entry.ar : entry.ar || entry.en;
+  }
   return String(collectionKey);
 }
 
-function formatArabicReelCount(count) {
-  if (count === 0) return 'لا توجد بكرات مطابقة';
-  if (count === 1) return 'بكرة واحدة متاحة';
-  if (count === 2) return 'بكرتان متاحتان';
-  if (count >= 3 && count <= 10) return `${count} بكرات متاحة`;
-  return `${count} بكرة متاحة`;
+function getPrimaryTitle(film) {
+  if (!film) return t('fallbackArchiveTitle');
+  if (isEnglish()) {
+    return film.title || film.arTitle || film.id || t('fallbackArchiveTitle');
+  }
+  return film.arTitle || film.title || film.id || t('fallbackArchiveTitle');
 }
 
-function isSafeArchiveUrl(url) {
+function getSecondaryTitle(film) {
+  if (!film) return '';
+  if (isEnglish()) {
+    return film.arTitle && film.arTitle !== film.title ? film.arTitle : '';
+  }
+  return film.title || film.id || '';
+}
+
+function formatRuntimeValue(runtime) {
+  if (!runtime || runtime === 'غير محدد' || runtime === 'Unknown') {
+    return t('metaUnknown');
+  }
+  return String(runtime);
+}
+
+function isArchiveHost(hostname) {
+  return hostname === 'archive.org' || hostname.endsWith('.archive.org');
+}
+
+function isYouTubeEmbedHost(hostname) {
+  return (
+    hostname === 'www.youtube.com' ||
+    hostname === 'youtube.com' ||
+    hostname === 'www.youtube-nocookie.com' ||
+    hostname === 'youtube-nocookie.com'
+  );
+}
+
+function isSafeEmbedUrl(url) {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' && parsed.hostname.endsWith('archive.org');
+    if (parsed.protocol !== 'https:') return false;
+    return isArchiveHost(parsed.hostname) || isYouTubeEmbedHost(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function isSafeExternalUrl(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return false;
+    return (
+      isArchiveHost(parsed.hostname) ||
+      isYouTubeEmbedHost(parsed.hostname) ||
+      parsed.hostname === 'youtu.be'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isSafeMediaUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && isArchiveHost(parsed.hostname);
   } catch {
     return false;
   }
@@ -147,11 +242,185 @@ function isSafeArchiveUrl(url) {
 function sanitizeArchiveIdentifier(rawId) {
   if (typeof rawId !== 'string') return '';
   const trimmed = rawId.trim();
-  // Archive.org identifiers allow alphanumerics, underscores, hyphens, dots
+  // Archive.org & yt_<id> identifiers allow alphanumerics, underscores, hyphens, dots
   if (!trimmed || trimmed.length > 160 || !/^[A-Za-z0-9._-]+$/.test(trimmed)) {
     return '';
   }
   return trimmed;
+}
+
+/* ---------- Live Captions Rendering ---------- */
+
+function renderCaptionCue({ en, ar, visible }) {
+  const overlay = dom['live-captions-overlay'];
+  const arEl = dom['caption-line-ar'];
+  const enEl = dom['caption-line-en'];
+  if (!overlay || !arEl || !enEl) return;
+
+  if (!visible || (!ar && !en)) {
+    overlay.hidden = true;
+    arEl.textContent = '';
+    arEl.hidden = true;
+    enEl.textContent = '';
+    enEl.hidden = true;
+    return;
+  }
+
+  if (ar) {
+    arEl.textContent = ar;
+    arEl.hidden = false;
+  } else {
+    arEl.textContent = '';
+    arEl.hidden = true;
+  }
+
+  if (en) {
+    enEl.textContent = en;
+    enEl.hidden = false;
+  } else {
+    enEl.textContent = '';
+    enEl.hidden = true;
+  }
+
+  overlay.hidden = false;
+}
+
+function renderCaptionStatus(statusPayload = lastCaptionStatus) {
+  lastCaptionStatus = statusPayload || { state: 'idle', count: 0 };
+  const badge = dom['caption-status'];
+  if (!badge) return;
+
+  const { state: st, count = 0 } = lastCaptionStatus;
+  badge.classList.remove('is-ready', 'is-loading', 'is-empty');
+
+  switch (st) {
+    case 'loading':
+      badge.textContent = t('ccStatusLoading');
+      badge.classList.add('is-loading');
+      break;
+    case 'translating':
+      badge.textContent = t('ccStatusTranslating');
+      badge.classList.add('is-loading');
+      break;
+    case 'ready':
+      badge.textContent = t('ccStatusReady', { count });
+      badge.classList.add('is-ready');
+      break;
+    case 'en-only':
+      badge.textContent = t('ccStatusEnOnly', { count });
+      badge.classList.add('is-ready');
+      break;
+    case 'youtube':
+      badge.textContent = t('ccStatusYouTube');
+      badge.classList.add('is-ready');
+      break;
+    case 'youtube-off':
+      badge.textContent = t('ccStatusYouTubeOff');
+      badge.classList.add('is-empty');
+      break;
+    case 'embed':
+      badge.textContent = t('ccStatusEmbedFallback');
+      badge.classList.add('is-empty');
+      break;
+    case 'unavailable':
+      badge.textContent = t('ccStatusUnavailable');
+      badge.classList.add('is-empty');
+      break;
+    case 'off':
+      badge.textContent = t('ccStatusOff');
+      badge.classList.add('is-empty');
+      break;
+    default:
+      badge.textContent = t('ccStatusIdle');
+      break;
+  }
+}
+
+function syncCaptionModeUI() {
+  const mode = getCaptionMode();
+  const container = dom['caption-mode-toggle'];
+  if (!container) return;
+
+  const buttons = container.querySelectorAll('[data-cc]');
+  buttons.forEach((btn) => {
+    const isActive = btn.getAttribute('data-cc') === mode;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
+  });
+}
+
+function applyCaptionMode(mode, { announce = true } = {}) {
+  const prevMode = getCaptionMode();
+  const nextMode = setCaptionMode(mode);
+  syncCaptionModeUI();
+
+  const current = getCurrentFilm();
+  if (current && current.source === 'youtube' && current.youtubeId) {
+    captionController.setYouTubeMode(nextMode);
+    if (nextMode !== prevMode) {
+      const iframe = dom['video-iframe'];
+      const ytUrl = getYouTubeEmbedUrl(current.youtubeId, {
+        captionMode: nextMode,
+        lang: getLang(),
+      });
+      if (iframe && !iframe.hidden && isSafeEmbedUrl(ytUrl)) {
+        iframe.setAttribute('src', ytUrl);
+      }
+    }
+  } else {
+    captionController.setMode(nextMode);
+  }
+
+  if (announce) {
+    const toastKeyMap = {
+      off: 'toastCcModeOff',
+      ar: 'toastCcModeAr',
+      en: 'toastCcModeEn',
+      both: 'toastCcModeBoth',
+    };
+    showToast(t(toastKeyMap[nextMode] || 'toastCcModeBoth'), 'info');
+  }
+}
+
+/* ---------- Bilingual Language Switcher ---------- */
+
+function syncLanguageUI() {
+  const lang = getLang();
+  const container = dom['lang-toggle'];
+  if (!container) return;
+
+  const buttons = container.querySelectorAll('[data-lang]');
+  buttons.forEach((btn) => {
+    const isActive = btn.getAttribute('data-lang') === lang;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
+  });
+}
+
+function handleLanguageChange(nextLang) {
+  const normalized = nextLang === 'en' ? 'en' : 'ar';
+  if (normalized === getLang()) return;
+
+  setLang(normalized);
+  syncLanguageUI();
+
+  const current = getCurrentFilm();
+  if (current) {
+    renderMetadataCard(current);
+  }
+
+  updateCatalogCounter();
+  updateSaveButtonState();
+  renderSessionHistoryStrip();
+  renderSavedDrawer();
+  renderCaptionStatus(lastCaptionStatus);
+
+  const placeholder = dom['player-placeholder'];
+  if (placeholder && !placeholder.hidden && lastPlaceholderKeys) {
+    showPlayerPlaceholder(lastPlaceholderKeys);
+  }
+
+  showToast(t('toastLangSwitched'), 'info');
 }
 
 /* ---------- Toast Notifications ---------- */
@@ -208,9 +477,20 @@ function triggerStaticFlash() {
   }, STATIC_FLASH_MS);
 }
 
-function showPlayerPlaceholder({ title, subtitle = '', showResetFilters = false }) {
+function showPlayerPlaceholder({
+  titleKey = null,
+  subtitleKey = null,
+  title = '',
+  subtitle = '',
+  showResetFilters = false,
+}) {
   const placeholder = dom['player-placeholder'];
   if (!placeholder) return;
+
+  lastPlaceholderKeys = { titleKey, subtitleKey, title, subtitle, showResetFilters };
+
+  const resolvedTitle = titleKey ? t(titleKey) : title;
+  const resolvedSub = subtitleKey ? t(subtitleKey) : subtitle;
 
   placeholder.replaceChildren();
   placeholder.hidden = false;
@@ -218,26 +498,27 @@ function showPlayerPlaceholder({ title, subtitle = '', showResetFilters = false 
 
   const heading = document.createElement('p');
   heading.className = 'placeholder-title';
-  heading.textContent = title;
+  heading.textContent = resolvedTitle;
   placeholder.appendChild(heading);
 
-  if (subtitle) {
+  if (resolvedSub) {
     const desc = document.createElement('p');
     desc.className = 'placeholder-subtitle';
-    desc.textContent = subtitle;
+    desc.textContent = resolvedSub;
     placeholder.appendChild(desc);
   }
 
   if (showResetFilters) {
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
-    resetBtn.textContent = 'إعادة ضبط الفلاتر';
+    resetBtn.textContent = t('resetFiltersBtn');
     resetBtn.addEventListener('click', handleResetFiltersAndPlay);
     placeholder.appendChild(resetBtn);
   }
 }
 
 function hidePlayerPlaceholder() {
+  lastPlaceholderKeys = null;
   const placeholder = dom['player-placeholder'];
   if (!placeholder) return;
   placeholder.classList.add('is-hidden');
@@ -269,37 +550,67 @@ function updateUrlForFilm(filmId) {
   }
 }
 
-function buildShareUrl(filmId) {
+function buildShareUrl(film) {
   try {
     if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
       const url = new URL(window.location.href);
-      url.searchParams.set('film', filmId);
+      url.searchParams.set('film', film.id);
       return url.toString();
     }
   } catch {
-    // Fall through to Archive.org details URL
+    // Fall through to source URL
   }
-  return getDetailsUrl(filmId);
+  return getFilmSourceUrl(film);
 }
 
-/* ---------- Direct Archive.org Film Lookup (for ?film=<id>) ---------- */
+/* ---------- Direct Film Lookup (for ?film=<id>) ---------- */
 
 async function resolveDirectArchiveFilm(id) {
   const cleanId = sanitizeArchiveIdentifier(id);
   if (!cleanId) return null;
 
+  // Support direct ?film=yt_<11-char-id> deep links
+  const ytMatch = cleanId.match(/^yt_([A-Za-z0-9_-]{11})$/);
+  if (ytMatch) {
+    return {
+      id: cleanId,
+      source: 'youtube',
+      youtubeId: ytMatch[1],
+      title: `YouTube Screening (${ytMatch[1]})`,
+      arTitle: `عرض مباشر من يوتيوب (${ytMatch[1]})`,
+      year: null,
+      era: '2000s+',
+      decade: '',
+      category: 'ideas',
+      collection: 'youtube-deep',
+      runtime: 'غير محدد',
+      isBW: false,
+      hasTranscript: false,
+      arTakeaway: '',
+      enTakeaway: '',
+      description: 'Direct YouTube screening loaded via shared link.',
+      arSummary: 'عرض مُحمّل مباشرةً عبر رابط مشاركة من يوتيوب.',
+    };
+  }
+
   const fallbackFilm = {
     id: cleanId,
+    source: 'archive',
+    youtubeId: null,
     title: cleanId,
-    arTitle: `بكرة أرشيفية: ${cleanId}`,
+    arTitle: `${t('fallbackArchiveTitle')}: ${cleanId}`,
     year: null,
+    era: '',
     decade: '',
-    category: 'science',
+    category: 'ideas',
     collection: 'prelinger',
     runtime: 'غير محدد',
     isBW: false,
+    hasTranscript: false,
+    arTakeaway: '',
+    enTakeaway: '',
     description: 'Archival film loaded directly via Internet Archive identifier.',
-    arSummary: 'بكرة نادرة مُحمّلة مباشرةً عبر معرّفها في أرشيف الإنترنت المفتوح.',
+    arSummary: 'عرض نادر مُحمّل مباشرةً عبر معرّفه في أرشيف الإنترنت المفتوح.',
   };
 
   try {
@@ -321,9 +632,13 @@ async function resolveDirectArchiveFilm(id) {
     const parsedYear = rawYear ? Number.parseInt(String(rawYear).slice(0, 4), 10) : NaN;
     const year = Number.isFinite(parsedYear) && parsedYear >= 1890 && parsedYear <= 2030 ? parsedYear : null;
     const decade = year ? `${Math.floor(year / 10) * 10}s` : '';
+    const era = deriveEra({ year, decade });
 
     const rawCollections = Array.isArray(meta.collection) ? meta.collection : [meta.collection];
-    const knownCollection = rawCollections.find((col) => col && COLLECTIONS && COLLECTIONS[col]) || rawCollections[0] || 'prelinger';
+    const knownCollection =
+      rawCollections.find((col) => col && COLLECTIONS && COLLECTIONS[col]) ||
+      rawCollections[0] ||
+      'prelinger';
 
     const cleanDesc = rawDesc
       ? String(rawDesc).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 360)
@@ -334,6 +649,7 @@ async function resolveDirectArchiveFilm(id) {
       title: rawTitle ? String(rawTitle).trim() : fallbackFilm.title,
       arTitle: rawTitle ? String(rawTitle).trim() : fallbackFilm.arTitle,
       year,
+      era,
       decade,
       collection: String(knownCollection),
       runtime: meta.runtime ? String(meta.runtime) : 'غير محدد',
@@ -349,26 +665,38 @@ async function resolveDirectArchiveFilm(id) {
 
 function renderMetadataCard(film) {
   if (!film) return;
+  const enMode = isEnglish();
 
   if (dom['reel-year-stamp']) {
     dom['reel-year-stamp'].textContent = film.year ? String(film.year) : 'ARCHIVE';
   }
+
   if (dom['reel-collection-badge']) {
     const colEntry = COLLECTIONS && COLLECTIONS[film.collection];
     dom['reel-collection-badge'].textContent =
-      (colEntry && (colEntry.en || colEntry.ar)) || String(film.collection || 'Internet Archive');
+      (colEntry && (colEntry.en || colEntry.ar)) || String(film.collection || 'Archive Vault');
   }
-  if (dom['film-ar-title']) {
-    dom['film-ar-title'].textContent = film.arTitle || film.title || 'بكرة تعليمية نادرة';
+
+  // Primary & Secondary titles adapted to UI language
+  const primaryTitleEl = dom['film-ar-title'];
+  const secondaryTitleEl = dom['film-en-title'];
+  if (primaryTitleEl) {
+    primaryTitleEl.textContent = getPrimaryTitle(film);
+    primaryTitleEl.setAttribute('dir', enMode ? 'ltr' : 'rtl');
   }
-  if (dom['film-en-title']) {
-    dom['film-en-title'].textContent = film.title || film.id;
+  if (secondaryTitleEl) {
+    const secTitle = getSecondaryTitle(film);
+    secondaryTitleEl.textContent = secTitle;
+    secondaryTitleEl.setAttribute('dir', enMode ? 'rtl' : 'ltr');
+    secondaryTitleEl.hidden = !secTitle;
   }
+
+  // Metadata ledger
   if (dom['film-meta-year']) {
-    dom['film-meta-year'].textContent = film.year ? String(film.year) : 'غير محدد';
+    dom['film-meta-year'].textContent = film.year ? String(film.year) : t('metaUnknown');
   }
   if (dom['film-meta-runtime']) {
-    dom['film-meta-runtime'].textContent = film.runtime || 'غير محدد';
+    dom['film-meta-runtime'].textContent = formatRuntimeValue(film.runtime);
   }
   if (dom['film-meta-category']) {
     dom['film-meta-category'].textContent = getCategoryLabel(film.category);
@@ -377,23 +705,78 @@ function renderMetadataCard(film) {
     dom['film-meta-collection'].textContent = getCollectionLabel(film.collection);
   }
   if (dom['film-meta-bw']) {
-    dom['film-meta-bw'].textContent = film.isBW ? 'أبيض وأسود' : 'ملوّن';
-  }
-  if (dom['film-ar-summary']) {
-    dom['film-ar-summary'].textContent =
-      film.arSummary || 'فيلم تعليمي وثائقي نادر من محفوظات الأرشيف المفتوح.';
-  }
-  if (dom['film-en-description']) {
-    dom['film-en-description'].textContent =
-      film.description || 'Vintage educational film preserved on the Internet Archive.';
+    dom['film-meta-bw'].textContent = film.isBW ? t('metaBw') : t('metaColor');
   }
 
-  const archiveLink = dom['film-archive-link'];
-  if (archiveLink) {
-    const detailsUrl = getDetailsUrl(film.id);
-    if (isSafeArchiveUrl(detailsUrl)) {
-      archiveLink.setAttribute('href', detailsUrl);
+  // Key Takeaway Callout
+  const takeawayBox = dom['film-takeaway-box'];
+  const takeawayText = dom['film-takeaway-text'];
+  if (takeawayBox && takeawayText) {
+    const primaryTakeaway = enMode
+      ? film.enTakeaway || film.arTakeaway || ''
+      : film.arTakeaway || film.enTakeaway || '';
+    if (primaryTakeaway.trim()) {
+      takeawayText.textContent = primaryTakeaway.trim();
+      const takeawayDir = enMode
+        ? film.enTakeaway
+          ? 'ltr'
+          : 'rtl'
+        : film.arTakeaway
+          ? 'rtl'
+          : 'ltr';
+      takeawayText.setAttribute('dir', takeawayDir);
+      takeawayBox.hidden = false;
+    } else {
+      takeawayText.textContent = '';
+      takeawayBox.hidden = true;
     }
+  }
+
+  // Main Summary + Secondary Language Archival Notes
+  const summaryEl = dom['film-ar-summary'];
+  const notesLabelEl = dom['film-notes-label'];
+  const notesDescEl = dom['film-en-description'];
+
+  if (enMode) {
+    if (summaryEl) {
+      summaryEl.textContent = film.description || film.arSummary || t('fallbackArchiveDesc');
+      summaryEl.setAttribute('dir', film.description ? 'ltr' : 'rtl');
+    }
+    if (notesLabelEl) {
+      notesLabelEl.textContent = t('cardArNotesLabel');
+      notesLabelEl.setAttribute('dir', 'rtl');
+    }
+    if (notesDescEl) {
+      notesDescEl.textContent = film.arSummary || t('fallbackArchiveDesc');
+      notesDescEl.setAttribute('dir', 'rtl');
+    }
+  } else {
+    if (summaryEl) {
+      summaryEl.textContent = film.arSummary || film.description || t('fallbackArchiveDesc');
+      summaryEl.setAttribute('dir', film.arSummary ? 'rtl' : 'ltr');
+    }
+    if (notesLabelEl) {
+      notesLabelEl.textContent = t('cardEnNotesLabel');
+      notesLabelEl.setAttribute('dir', 'ltr');
+    }
+    if (notesDescEl) {
+      notesDescEl.textContent = film.description || t('fallbackArchiveDesc');
+      notesDescEl.setAttribute('dir', 'ltr');
+    }
+  }
+
+  // External Source Link (Internet Archive or YouTube)
+  const archiveLink = dom['film-archive-link'];
+  const archiveLinkText = dom['film-archive-link-text'];
+  if (archiveLink) {
+    const sourceUrl = getFilmSourceUrl(film);
+    if (isSafeExternalUrl(sourceUrl)) {
+      archiveLink.setAttribute('href', sourceUrl);
+    }
+  }
+  if (archiveLinkText) {
+    archiveLinkText.textContent =
+      film.source === 'youtube' ? t('youtubeSourceLink') : t('archiveSourceLink');
   }
 }
 
@@ -404,11 +787,11 @@ function updateSaveButtonState() {
   const saved = Boolean(current && isFilmSaved(current.id));
   btn.classList.toggle('is-saved', saved);
   btn.setAttribute('aria-pressed', String(saved));
-  btn.setAttribute('title', saved ? 'إزالة من البكرات المحفوظة (S)' : 'حفظ البكرة في قائمتك (S)');
+  btn.setAttribute('title', saved ? t('btnUnsaveTitle') : t('btnSaveTitle'));
 
   const labelEl = btn.querySelector('.save-btn-label, [data-save-label], .btn-label');
   if (labelEl) {
-    labelEl.textContent = saved ? 'محفوظة' : 'حفظ';
+    labelEl.textContent = saved ? t('btnSaved') : t('btnSave');
   }
 }
 
@@ -450,8 +833,8 @@ function renderSessionHistoryStrip() {
 
     const img = document.createElement('img');
     img.className = 'history-thumb';
-    img.src = getThumbnailUrl(film.id);
-    img.alt = film.arTitle || film.title || film.id;
+    img.src = getFilmThumbnailUrl(film);
+    img.alt = getPrimaryTitle(film);
     img.loading = 'lazy';
     img.decoding = 'async';
 
@@ -460,7 +843,7 @@ function renderSessionHistoryStrip() {
 
     const titleEl = document.createElement('span');
     titleEl.className = 'history-title';
-    titleEl.textContent = film.arTitle || film.title || film.id;
+    titleEl.textContent = getPrimaryTitle(film);
     metaWrap.appendChild(titleEl);
 
     if (film.year) {
@@ -485,23 +868,77 @@ function renderSessionHistoryStrip() {
   }
 }
 
-function playFilm(film, { pushToHistory = true, updateUrl = true, flashStatic = true } = {}) {
+function stopActiveMedia() {
+  if (mediaAbortController) {
+    mediaAbortController.abort();
+    mediaAbortController = null;
+  }
+
+  activeVideoToken = 0;
+  activeVideoFilm = null;
+
+  const video = dom['video-player'];
+  if (video) {
+    try {
+      video.pause();
+    } catch {
+      // Ignore pause errors on unloaded media
+    }
+    video.removeAttribute('src');
+    video.removeAttribute('poster');
+    video.load();
+    video.hidden = true;
+  }
+
+  const iframe = dom['video-iframe'];
+  if (iframe) {
+    iframe.setAttribute('src', 'about:blank');
+    iframe.hidden = true;
+  }
+
+  captionController.resetInternal();
+  renderCaptionCue({ en: '', ar: '', visible: false });
+}
+
+function activateArchiveIframeFallback(film, token) {
+  if (token !== playRequestToken) return;
+
+  const video = dom['video-player'];
+  if (video) {
+    try {
+      video.pause();
+    } catch {
+      // Ignore pause errors
+    }
+    video.removeAttribute('src');
+    video.load();
+    video.hidden = true;
+  }
+
+  const iframe = dom['video-iframe'];
+  if (iframe) {
+    const embedUrl = getEmbedUrl(film.id);
+    if (isSafeEmbedUrl(embedUrl)) {
+      iframe.setAttribute('src', embedUrl);
+      iframe.setAttribute('title', getPrimaryTitle(film));
+      iframe.hidden = false;
+    }
+  }
+
+  captionController.setEmbedFallback();
+}
+
+async function playFilm(film, { pushToHistory = true, updateUrl = true, flashStatic = true } = {}) {
   if (!film || !film.id) return;
+
+  const token = ++playRequestToken;
 
   if (flashStatic) {
     triggerStaticFlash();
   }
 
   hidePlayerPlaceholder();
-
-  const iframe = dom['video-iframe'];
-  if (iframe) {
-    const embedUrl = getEmbedUrl(film.id);
-    if (isSafeArchiveUrl(embedUrl)) {
-      iframe.setAttribute('src', embedUrl);
-      iframe.setAttribute('title', film.arTitle || film.title || 'مشغّل بكرة أرشيفية');
-    }
-  }
+  stopActiveMedia();
 
   markFilmSeen(film.id);
   if (pushToHistory) {
@@ -516,6 +953,67 @@ function playFilm(film, { pushToHistory = true, updateUrl = true, flashStatic = 
   if (updateUrl) {
     updateUrlForFilm(film.id);
   }
+
+  const video = dom['video-player'];
+  const iframe = dom['video-iframe'];
+
+  // Branch 1: YouTube Embed Screening
+  if (film.source === 'youtube' && film.youtubeId) {
+    if (video) video.hidden = true;
+    if (iframe) {
+      const ytUrl = getYouTubeEmbedUrl(film.youtubeId, {
+        captionMode: getCaptionMode(),
+        lang: getLang(),
+      });
+      if (isSafeEmbedUrl(ytUrl)) {
+        iframe.setAttribute('src', ytUrl);
+        iframe.setAttribute('title', getPrimaryTitle(film));
+        iframe.hidden = false;
+      }
+    }
+    captionController.setYouTubeMode(getCaptionMode());
+    return;
+  }
+
+  // Branch 2: Internet Archive Hybrid Playback (Native <video> + Live Captions, iframe fallback)
+  mediaAbortController = new AbortController();
+  const { signal } = mediaAbortController;
+  renderCaptionStatus({ state: 'loading', count: 0 });
+
+  let mediaInfo = null;
+  try {
+    mediaInfo = await fetchFilmMediaInfo(film.id, signal);
+  } catch {
+    if (token !== playRequestToken || signal.aborted) return;
+    mediaInfo = null;
+  }
+
+  if (token !== playRequestToken || signal.aborted) return;
+
+  if (video && mediaInfo && mediaInfo.mp4Url && isSafeMediaUrl(mediaInfo.mp4Url)) {
+    if (iframe) {
+      iframe.setAttribute('src', 'about:blank');
+      iframe.hidden = true;
+    }
+
+    activeVideoToken = token;
+    activeVideoFilm = film;
+
+    const poster = mediaInfo.posterUrl || getFilmThumbnailUrl(film);
+    if (poster) {
+      video.setAttribute('poster', poster);
+    }
+    video.hidden = false;
+    video.src = mediaInfo.mp4Url;
+    video.play().catch(() => {
+      // Autoplay may be blocked by browser policy; controls remain ready
+    });
+
+    captionController.setMode(getCaptionMode());
+    captionController.loadForFilm(film.id, mediaInfo.subtitleUrls || []);
+  } else {
+    activateArchiveIframeFallback(film, token);
+  }
 }
 
 function playNextRandomFilm({ announceEmpty = true } = {}) {
@@ -525,11 +1023,11 @@ function playNextRandomFilm({ announceEmpty = true } = {}) {
   if (!nextFilm) {
     if (announceEmpty) {
       showPlayerPlaceholder({
-        title: 'لا توجد بكرات تطابق معايير التصفية الحالية',
-        subtitle: 'جرّب تغيير العقد أو التصنيف أو إيقاف فلتر الأبيض والأسود لاستكشاف المزيد من الأرشيف.',
+        titleKey: 'emptyFilterTitle',
+        subtitleKey: 'emptyFilterSub',
         showResetFilters: true,
       });
-      showToast('لا توجد بكرات مطابقة للفلاتر الحالية.', 'warning');
+      showToast(t('toastNoMatches'), 'warning');
     }
     return false;
   }
@@ -543,9 +1041,10 @@ function playNextRandomFilm({ announceEmpty = true } = {}) {
 function syncFilterButtonsUI() {
   const decadeContainer = dom['filter-decade'];
   if (decadeContainer) {
-    const buttons = decadeContainer.querySelectorAll('[data-decade]');
+    const buttons = decadeContainer.querySelectorAll('[data-era], [data-decade]');
     buttons.forEach((btn) => {
-      const isActive = btn.getAttribute('data-decade') === state.filters.decade;
+      const val = btn.getAttribute('data-era') || btn.getAttribute('data-decade');
+      const isActive = val === state.filters.decade;
       btn.classList.toggle('is-active', isActive);
       btn.setAttribute('aria-pressed', String(isActive));
     });
@@ -581,12 +1080,12 @@ function updateCatalogCounter() {
   if (!counter) return;
 
   if (state.isLoadingLive) {
-    counter.textContent = 'جارٍ جلب البكرات من الأرشيف...';
+    counter.textContent = t('catalogFetchingLive');
     return;
   }
 
   const count = getFilteredFilms().length;
-  counter.textContent = formatArabicReelCount(count);
+  counter.textContent = formatReelCount(count);
 }
 
 async function applyFilterChange({ refetchLiveIfNeeded = false } = {}) {
@@ -602,8 +1101,8 @@ async function applyFilterChange({ refetchLiveIfNeeded = false } = {}) {
   const matching = getFilteredFilms();
   if (matching.length === 0) {
     showPlayerPlaceholder({
-      title: 'لا توجد بكرات مطابقة للتصفية الحالية',
-      subtitle: 'يمكنك إعادة ضبط الفلاتر لعرض جميع البكرات التعليمية النادرة.',
+      titleKey: 'emptyFilterTitle',
+      subtitleKey: 'emptyFilterSub',
       showResetFilters: true,
     });
     return;
@@ -620,7 +1119,7 @@ async function applyFilterChange({ refetchLiveIfNeeded = false } = {}) {
 function handleResetFiltersAndPlay() {
   resetFilters();
   applyFilterChange({ refetchLiveIfNeeded: state.sourceMode === 'live' });
-  showToast('تمت إعادة ضبط جميع الفلاتر.', 'info');
+  showToast(t('toastFiltersReset'), 'info');
 }
 
 /* ---------- Source Mode (Curated vs Live Archive.org) ---------- */
@@ -639,8 +1138,8 @@ function syncSourceModeUI() {
 }
 
 async function loadLiveCatalogForCurrentFilters({ silentFallback = false } = {}) {
-  const { decade, category } = state.filters;
-  const cached = getCachedLiveFilms(decade, category);
+  const { decade: era, category } = state.filters;
+  const cached = getCachedLiveFilms(era, category);
 
   if (cached && cached.length > 0) {
     setLiveFilms(cached);
@@ -653,12 +1152,12 @@ async function loadLiveCatalogForCurrentFilters({ silentFallback = false } = {})
   updateCatalogCounter();
 
   if (!silentFallback) {
-    showToast('جارٍ البحث المباشر في أرشيف الإنترنت...', 'info');
+    showToast(t('toastLiveSearching'), 'info');
   }
 
   try {
     const films = await fetchLiveArchiveFilms({
-      decade,
+      era,
       category,
       rows: 30,
     });
@@ -675,19 +1174,19 @@ async function loadLiveCatalogForCurrentFilters({ silentFallback = false } = {})
     if (!Array.isArray(films) || films.length === 0) {
       setLiveFilms([]);
       updateCatalogCounter();
-      showToast('لم يُعثر على نتائج مباشرة لهذا الفلتر — يمكنك تجربة فلتر أوسع أو العودة للمختارات.', 'warning');
+      showToast(t('toastLiveEmpty'), 'warning');
       showPlayerPlaceholder({
-        title: 'لا توجد نتائج مباشرة لهذا التصنيف في أرشيف الإنترنت',
-        subtitle: 'جرّب إعادة ضبط الفلاتر أو التبديل إلى «مختارات موثقة».',
+        titleKey: 'emptyLiveTitle',
+        subtitleKey: 'emptyLiveSub',
         showResetFilters: true,
       });
       return true;
     }
 
-    cacheLiveFilms(decade, category, films);
+    cacheLiveFilms(era, category, films);
     setLiveFilms(films);
     updateCatalogCounter();
-    showToast(`تم العثور على ${films.length} بكرة مباشرة من أرشيف الإنترنت!`, 'success');
+    showToast(t('toastLiveFound', { count: films.length }), 'success');
     return true;
   } catch {
     if (token !== liveRequestToken) return false;
@@ -695,7 +1194,7 @@ async function loadLiveCatalogForCurrentFilters({ silentFallback = false } = {})
     setSourceMode('curated');
     syncSourceModeUI();
     updateCatalogCounter();
-    showToast('تعذّر الاتصال المباشر بأرشيف الإنترنت — تم الرجوع إلى المختارات الموثقة.', 'warning');
+    showToast(t('toastLiveError'), 'warning');
     return false;
   }
 }
@@ -717,7 +1216,7 @@ async function switchSourceMode(nextMode) {
     } else {
       hidePlayerPlaceholder();
     }
-    showToast('تم التبديل إلى قائمة المختارات الموثقة.', 'info');
+    showToast(t('toastSwitchedCurated'), 'info');
     return;
   }
 
@@ -764,11 +1263,11 @@ function applyVisualEffectsUI() {
   }
 }
 
-function handleToggleEffect(effectKey, labels) {
+function handleToggleEffect(effectKey, toastKeyOn, toastKeyOff) {
   const isOn = toggleVisualEffect(effectKey);
   applyVisualEffectsUI();
-  if (labels) {
-    showToast(isOn ? labels.on : labels.off, 'info');
+  if (toastKeyOn && toastKeyOff) {
+    showToast(isOn ? t(toastKeyOn) : t(toastKeyOff), 'info');
   }
 }
 
@@ -799,6 +1298,8 @@ function renderSavedDrawer() {
   if (!listEl) return;
   listEl.replaceChildren();
 
+  const enMode = isEnglish();
+
   for (const film of saved) {
     const item = document.createElement('li');
     item.className = 'saved-item';
@@ -806,26 +1307,26 @@ function renderSavedDrawer() {
 
     const img = document.createElement('img');
     img.className = 'saved-thumb';
-    img.src = getThumbnailUrl(film.id);
-    img.alt = film.arTitle || film.title || film.id;
+    img.src = getFilmThumbnailUrl(film);
+    img.alt = getPrimaryTitle(film);
     img.loading = 'lazy';
     img.decoding = 'async';
 
     const info = document.createElement('div');
     info.className = 'saved-info';
 
-    const arTitle = document.createElement('h3');
-    arTitle.className = 'saved-title-ar';
-    arTitle.textContent = film.arTitle || film.title || film.id;
+    const primaryTitle = document.createElement('h3');
+    primaryTitle.className = 'saved-title-ar';
+    primaryTitle.textContent = getPrimaryTitle(film);
 
-    const enTitle = document.createElement('p');
-    enTitle.className = 'saved-title-en';
-    enTitle.setAttribute('dir', 'ltr');
-    enTitle.textContent = film.title || film.id;
+    const secondaryTitle = document.createElement('p');
+    secondaryTitle.className = 'saved-title-en';
+    secondaryTitle.setAttribute('dir', enMode ? 'rtl' : 'ltr');
+    secondaryTitle.textContent = getSecondaryTitle(film);
 
     const meta = document.createElement('span');
     meta.className = 'saved-meta';
-    const yearText = film.year ? String(film.year) : 'أرشيف';
+    const yearText = film.year ? String(film.year) : t('archiveBadgeFallback');
     meta.textContent = `${yearText} · ${getCategoryLabel(film.category)}`;
 
     const actions = document.createElement('div');
@@ -834,7 +1335,7 @@ function renderSavedDrawer() {
     const playBtn = document.createElement('button');
     playBtn.type = 'button';
     playBtn.className = 'saved-play-btn';
-    playBtn.textContent = 'تشغيل البكرة';
+    playBtn.textContent = t('drawerPlay');
     playBtn.addEventListener('click', () => {
       playFilm(film, { pushToHistory: true, updateUrl: true, flashStatic: true });
       closeSavedDrawer();
@@ -843,20 +1344,22 @@ function renderSavedDrawer() {
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.className = 'saved-remove-btn';
-    removeBtn.textContent = 'إزالة';
-    removeBtn.setAttribute('aria-label', `إزالة ${film.arTitle || film.title} من المحفوظات`);
+    removeBtn.textContent = t('drawerRemove');
+    removeBtn.setAttribute('aria-label', `${t('drawerRemove')} ${getPrimaryTitle(film)}`);
     removeBtn.addEventListener('click', () => {
       removeSavedFilm(film.id);
       renderSavedDrawer();
       updateSaveButtonState();
-      showToast('تمت إزالة البكرة من المحفوظات.', 'info');
+      showToast(t('toastRemoved'), 'info');
     });
 
     actions.appendChild(playBtn);
     actions.appendChild(removeBtn);
 
-    info.appendChild(arTitle);
-    info.appendChild(enTitle);
+    info.appendChild(primaryTitle);
+    if (secondaryTitle.textContent) {
+      info.appendChild(secondaryTitle);
+    }
     info.appendChild(meta);
     info.appendChild(actions);
 
@@ -918,14 +1421,14 @@ function closeAboutModal() {
 function handleToggleSaveCurrentFilm() {
   const current = getCurrentFilm();
   if (!current) {
-    showToast('لا توجد بكرة قيد التشغيل حالياً.', 'warning');
+    showToast(t('toastNoCurrentReel'), 'warning');
     return;
   }
 
   const nowSaved = toggleSavedFilm(current);
   updateSaveButtonState();
   renderSavedDrawer();
-  showToast(nowSaved ? 'تم حفظ البكرة في قائمتك!' : 'تمت إزالة البكرة من المحفوظات.', 'success');
+  showToast(nowSaved ? t('toastSaved') : t('toastRemoved'), 'success');
 }
 
 async function copyTextWithFallback(text) {
@@ -958,16 +1461,16 @@ async function copyTextWithFallback(text) {
 async function handleShareCurrentFilm() {
   const current = getCurrentFilm();
   if (!current) {
-    showToast('لا توجد بكرة لمشاركتها حالياً.', 'warning');
+    showToast(t('toastNoCurrentReel'), 'warning');
     return;
   }
 
-  const shareUrl = buildShareUrl(current.id);
+  const shareUrl = buildShareUrl(current);
   const copied = await copyTextWithFallback(shareUrl);
   if (copied) {
-    showToast('تم نسخ رابط البكرة!', 'success');
+    showToast(t('toastCopiedLink'), 'success');
   } else {
-    showToast('تعذّر النسخ تلقائياً — يمكنك نسخ الرابط من شريط العنوان.', 'warning');
+    showToast(t('toastCopyFallback'), 'warning');
   }
 }
 
@@ -1011,7 +1514,7 @@ function handleKeydown(event) {
     if (getVisualEffects().theater) {
       setVisualEffect('theater', false);
       applyVisualEffectsUI();
-      showToast('تم الخروج من وضع المسرح.', 'info');
+      showToast(t('toastTheaterOff'), 'info');
     }
     return;
   }
@@ -1021,8 +1524,15 @@ function handleKeydown(event) {
     return;
   }
 
+  const targetEl = event.target instanceof HTMLElement ? event.target : null;
+  const videoFocused = Boolean(dom['video-player'] && targetEl === dom['video-player']);
+
   switch (event.code) {
     case 'Space':
+      // Let native HTML5 <video> handle Space (play/pause) when video itself is focused
+      if (videoFocused) return;
+      // Avoid double-triggering focused buttons
+      if (targetEl && targetEl.tagName === 'BUTTON') return;
       event.preventDefault();
       playNextRandomFilm({ announceEmpty: true });
       break;
@@ -1030,18 +1540,40 @@ function handleKeydown(event) {
       event.preventDefault();
       playNextRandomFilm({ announceEmpty: true });
       break;
+    case 'KeyV':
+      event.preventDefault();
+      applyCaptionMode(cycleCaptionMode(), { announce: true });
+      break;
     case 'ArrowRight':
-      // RTL aware: Right moves backward in session history (السابق)
-      if (canGoBack()) {
-        event.preventDefault();
-        handlePrevFilm();
+      if (videoFocused) return;
+      if (isEnglish()) {
+        // LTR: Right moves forward (Next)
+        if (canGoForward()) {
+          event.preventDefault();
+          handleNextFilm();
+        }
+      } else {
+        // RTL: Right moves backward (Previous)
+        if (canGoBack()) {
+          event.preventDefault();
+          handlePrevFilm();
+        }
       }
       break;
     case 'ArrowLeft':
-      // RTL aware: Left moves forward in session history (التالي)
-      if (canGoForward()) {
-        event.preventDefault();
-        handleNextFilm();
+      if (videoFocused) return;
+      if (isEnglish()) {
+        // LTR: Left moves backward (Previous)
+        if (canGoBack()) {
+          event.preventDefault();
+          handlePrevFilm();
+        }
+      } else {
+        // RTL: Left moves forward (Next)
+        if (canGoForward()) {
+          event.preventDefault();
+          handleNextFilm();
+        }
       }
       break;
     case 'KeyS':
@@ -1050,24 +1582,15 @@ function handleKeydown(event) {
       break;
     case 'KeyB':
       event.preventDefault();
-      handleToggleEffect('bw', {
-        on: 'تم تفعيل فلتر الأبيض والأسود.',
-        off: 'تم إيقاف فلتر الأبيض والأسود.',
-      });
+      handleToggleEffect('bw', 'toastBwOn', 'toastBwOff');
       break;
     case 'KeyC':
       event.preventDefault();
-      handleToggleEffect('crt', {
-        on: 'تم تفعيل خطوط شاشة CRT.',
-        off: 'تم إيقاف خطوط شاشة CRT.',
-      });
+      handleToggleEffect('crt', 'toastCrtOn', 'toastCrtOff');
       break;
     case 'KeyT':
       event.preventDefault();
-      handleToggleEffect('theater', {
-        on: 'تم تفعيل وضع المسرح.',
-        off: 'تم الخروج من وضع المسرح.',
-      });
+      handleToggleEffect('theater', 'toastTheaterOn', 'toastTheaterOff');
       break;
     default:
       break;
@@ -1077,6 +1600,23 @@ function handleKeydown(event) {
 /* ---------- Event Listeners ---------- */
 
 function bindEvents() {
+  // Native HTML5 <video> captions sync & seamless iframe error fallback
+  const video = dom['video-player'];
+  if (video) {
+    const syncVideoCaptions = () => {
+      if (!video.hidden) {
+        captionController.syncTime(video.currentTime);
+      }
+    };
+    video.addEventListener('timeupdate', syncVideoCaptions);
+    video.addEventListener('seeked', syncVideoCaptions);
+    video.addEventListener('error', () => {
+      if (!video.hidden && activeVideoFilm && activeVideoToken === playRequestToken) {
+        activateArchiveIframeFallback(activeVideoFilm, activeVideoToken);
+      }
+    });
+  }
+
   // Brand logo resets filters and loads a fresh random reel
   if (dom['brand-logo']) {
     dom['brand-logo'].addEventListener('click', (event) => {
@@ -1091,10 +1631,30 @@ function bindEvents() {
       updateCatalogCounter();
       playNextRandomFilm({ announceEmpty: true });
       if (hadFilters) {
-        showToast('تمت العودة للرئيسية وإعادة ضبط الفلاتر.', 'info');
+        showToast(t('toastHomeReset'), 'info');
       }
     });
   }
+
+  // Language switcher (AR / EN)
+  dom['lang-toggle']?.addEventListener('click', (event) => {
+    const btn = event.target instanceof Element ? event.target.closest('[data-lang]') : null;
+    if (!btn) return;
+    const lang = btn.getAttribute('data-lang');
+    if (lang) {
+      handleLanguageChange(lang);
+    }
+  });
+
+  // Live Captions mode switcher
+  dom['caption-mode-toggle']?.addEventListener('click', (event) => {
+    const btn = event.target instanceof Element ? event.target.closest('[data-cc]') : null;
+    if (!btn) return;
+    const mode = btn.getAttribute('data-cc');
+    if (mode && mode !== getCaptionMode()) {
+      applyCaptionMode(mode, { announce: true });
+    }
+  });
 
   // Header controls
   dom['btn-open-saved']?.addEventListener('click', openSavedDrawer);
@@ -1106,7 +1666,7 @@ function bindEvents() {
     if (clearSavedFilms()) {
       renderSavedDrawer();
       updateSaveButtonState();
-      showToast('تم مسح جميع البكرات المحفوظة.', 'info');
+      showToast(t('toastClearedSaved'), 'info');
     }
   });
 
@@ -1141,39 +1701,28 @@ function bindEvents() {
   dom['btn-save-film']?.addEventListener('click', handleToggleSaveCurrentFilm);
   dom['btn-share-film']?.addEventListener('click', handleShareCurrentFilm);
   dom['btn-theater-mode']?.addEventListener('click', () => {
-    handleToggleEffect('theater', {
-      on: 'تم تفعيل وضع المسرح.',
-      off: 'تم الخروج من وضع المسرح.',
-    });
+    handleToggleEffect('theater', 'toastTheaterOn', 'toastTheaterOff');
   });
 
   // Visual projector effects
   dom['toggle-bw']?.addEventListener('click', () => {
-    handleToggleEffect('bw', {
-      on: 'تم تفعيل فلتر الأبيض والأسود.',
-      off: 'تم إيقاف فلتر الأبيض والأسود.',
-    });
+    handleToggleEffect('bw', 'toastBwOn', 'toastBwOff');
   });
   dom['toggle-crt']?.addEventListener('click', () => {
-    handleToggleEffect('crt', {
-      on: 'تم تفعيل خطوط شاشة CRT.',
-      off: 'تم إيقاف خطوط شاشة CRT.',
-    });
+    handleToggleEffect('crt', 'toastCrtOn', 'toastCrtOff');
   });
   dom['toggle-sepia']?.addEventListener('click', () => {
-    handleToggleEffect('sepia', {
-      on: 'تم تفعيل طابع السيبيا العتيق.',
-      off: 'تم إيقاف طابع السيبيا.',
-    });
+    handleToggleEffect('sepia', 'toastSepiaOn', 'toastSepiaOff');
   });
 
-  // Decade filter
+  // Era / Decade filter
   dom['filter-decade']?.addEventListener('click', (event) => {
-    const btn = event.target instanceof Element ? event.target.closest('[data-decade]') : null;
+    const btn =
+      event.target instanceof Element ? event.target.closest('[data-era], [data-decade]') : null;
     if (!btn) return;
-    const decade = btn.getAttribute('data-decade') || 'all';
-    if (decade === state.filters.decade) return;
-    setFilter('decade', decade);
+    const era = btn.getAttribute('data-era') || btn.getAttribute('data-decade') || 'all';
+    if (era === state.filters.decade) return;
+    setFilter('decade', era);
     applyFilterChange({ refetchLiveIfNeeded: true });
   });
 
@@ -1211,6 +1760,11 @@ function bindEvents() {
 
 async function init() {
   cacheDomElements();
+  applyDocumentLanguage();
+  syncLanguageUI();
+  syncCaptionModeUI();
+  captionController.setMode(getCaptionMode());
+  renderCaptionStatus({ state: 'idle', count: 0 });
   applyVisualEffectsUI();
   syncSourceModeUI();
   syncFilterButtonsUI();
@@ -1220,8 +1774,8 @@ async function init() {
   bindEvents();
 
   showPlayerPlaceholder({
-    title: 'جارٍ تحضير بكرة العرض الأرشيفية...',
-    subtitle: 'لحظة واحدة بينما نجهّز جهاز العرض.',
+    titleKey: 'placeholderInitTitle',
+    subtitleKey: 'placeholderInitSub',
   });
 
   try {
@@ -1232,10 +1786,10 @@ async function init() {
     setCuratedFilms([]);
     updateCatalogCounter();
     showPlayerPlaceholder({
-      title: 'تعذّر تحميل أرشيف البكرات الموثقة',
-      subtitle: 'تأكد من تشغيل الموقع عبر خادم محلي أو جرّب وضع الاستكشاف المباشر.',
+      titleKey: 'loadErrorTitle',
+      subtitleKey: 'loadErrorSub',
     });
-    showToast('حدث خطأ أثناء تحميل قائمة البكرات.', 'warning');
+    showToast(t('toastLoadCatalogErr'), 'warning');
   }
 
   const requestedFilmId = readFilmIdFromUrl();

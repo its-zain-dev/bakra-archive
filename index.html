@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>أرشيف البكرة — سينما الأفلام التعليمية النادرة (1920–1989)</title>
+  <title>أرشيف البكرة — سينما الأفكار النادرة وعلم النفس والمعرفة العميقة</title>
   <meta
     name="description"
-    content="أرشيف البكرة: منصة عربية لاستكشاف ومشاهدة الأفلام التعليمية والوثائقية النادرة من عشرينيات حتى ثمانينيات القرن العشرين، مستمدة من أرشيفات الملكية العامة على Internet Archive."
+    content="أرشيف البكرة: منصة ثنائية اللغة لاستكشاف أفلام وتجارب ومحاضرات نادرة في علم النفس والسلوك البشري والمجتمع والفلسفة والأفكار غير المطروقة، مع ترجمة حية بالعربية والإنجليزية."
   />
   <meta name="theme-color" content="#12100d" />
-  <meta property="og:title" content="أرشيف البكرة — سينما الأفلام التعليمية النادرة" />
+  <meta property="og:title" content="أرشيف البكرة — Bakra Archive · Mind-Expanding Ideas Cinema" />
   <meta
     property="og:description"
-    content="رحلة بصرية في بكرات 16مم التعليمية الكلاسيكية في العلوم، التقنية، الفضاء، المجتمع، الصناعة، والصحة من أرشيفات الملكية العامة."
+    content="أفلام وتجارب نفسية واجتماعية وحوارات فلسفية وأفكار غير مطروقة مع ترجمة حية بالعربية والإنجليزية."
   />
   <meta property="og:type" content="website" />
   <link
@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <a class="skip-link" href="#player-stage">الانتقال مباشرة إلى شاشة العرض</a>
+  <a class="skip-link" href="#player-stage" data-i18n="skipToPlayer">الانتقال مباشرة إلى شاشة العرض</a>
 
   <div class="app-shell">
     <!-- Archival Studio Masthead -->
@@ -40,6 +40,7 @@
           id="brand-logo"
           class="brand-logo"
           aria-label="أرشيف البكرة — العودة إلى العرض الرئيسي وإعادة ضبط الفلاتر"
+          data-i18n-aria="brandAria"
         >
           <span class="brand-emblem" aria-hidden="true">
             <svg viewBox="0 0 40 40" width="38" height="38" fill="none">
@@ -53,8 +54,8 @@
             </svg>
           </span>
           <span class="brand-text">
-            <h1 class="brand-title">أرشيف البكرة</h1>
-            <span class="brand-subtitle" dir="ltr">BAKRA ARCHIVE · 16MM EDU REELS</span>
+            <h1 class="brand-title" data-i18n="brandTitle">أرشيف البكرة</h1>
+            <span class="brand-subtitle" dir="ltr">BAKRA ARCHIVE · RARE IDEAS &amp; MIND CINEMA</span>
           </span>
         </a>
 
@@ -70,7 +71,7 @@
             data-source="curated"
             aria-pressed="true"
           >
-            <span class="source-label-main">مختارات موثقة</span>
+            <span class="source-label-main" data-i18n="sourceCurated">مختارات عميقة</span>
           </button>
           <button
             type="button"
@@ -78,11 +79,32 @@
             data-source="live"
             aria-pressed="false"
           >
-            <span class="source-label-main">استكشاف مباشر من الأرشيف</span>
+            <span class="source-label-main" data-i18n="sourceLive">استكشاف مباشر من الأرشيف</span>
           </button>
         </div>
 
         <nav class="header-actions" aria-label="أدوات الأرشيف">
+          <div
+            id="lang-toggle"
+            class="lang-toggle"
+            role="group"
+            aria-label="Website language / لغة الموقع"
+          >
+            <button
+              type="button"
+              class="lang-toggle-btn is-active"
+              data-lang="ar"
+              aria-pressed="true"
+            >عربي</button>
+            <button
+              type="button"
+              class="lang-toggle-btn"
+              data-lang="en"
+              aria-pressed="false"
+              dir="ltr"
+            >EN</button>
+          </div>
+
           <button
             type="button"
             id="btn-open-saved"
@@ -94,7 +116,7 @@
             <svg class="btn-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
               <path d="M5 3.5h10a1 1 0 0 1 1 1v12.2l-6-3.4-6 3.4V4.5a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
             </svg>
-            <span class="action-text">المحفوظات</span>
+            <span class="action-text" data-i18n="navSaved">المحفوظات</span>
             <span id="saved-count" class="saved-count-badge" aria-label="عدد البكرات المحفوظة">0</span>
           </button>
 
@@ -110,7 +132,7 @@
               <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5" />
               <path d="M10 9.2v4.3M10 6.4h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
             </svg>
-            <span class="action-text">عن الأرشيف</span>
+            <span class="action-text" data-i18n="navAbout">عن الأرشيف</span>
           </button>
         </nav>
       </div>
@@ -120,33 +142,31 @@
     <section class="filter-strip" aria-label="فهرس التصفية حسب الحقبة والموضوع">
       <div class="filter-strip-inner">
         <div class="filter-row filter-row-decades">
-          <span class="filter-row-label">الحقبة</span>
-          <div id="filter-decade" class="filter-group" role="group" aria-label="تصفية حسب العقد">
-            <button type="button" class="filter-chip is-active" data-decade="all" aria-pressed="true">الكل</button>
-            <button type="button" class="filter-chip" data-decade="1920s" aria-pressed="false" dir="ltr">1920s</button>
-            <button type="button" class="filter-chip" data-decade="1930s" aria-pressed="false" dir="ltr">1930s</button>
-            <button type="button" class="filter-chip" data-decade="1940s" aria-pressed="false" dir="ltr">1940s</button>
-            <button type="button" class="filter-chip" data-decade="1950s" aria-pressed="false" dir="ltr">1950s</button>
-            <button type="button" class="filter-chip" data-decade="1960s" aria-pressed="false" dir="ltr">1960s</button>
-            <button type="button" class="filter-chip" data-decade="1970s" aria-pressed="false" dir="ltr">1970s</button>
-            <button type="button" class="filter-chip" data-decade="1980s" aria-pressed="false" dir="ltr">1980s</button>
+          <span class="filter-row-label" data-i18n="filterDecadeLabel">الحقبة</span>
+          <div id="filter-decade" class="filter-group" role="group" aria-label="تصفية حسب الحقبة">
+            <button type="button" class="filter-chip is-active" data-decade="all" data-era="all" aria-pressed="true" data-i18n="filterAll">الكل</button>
+            <button type="button" class="filter-chip" data-decade="classic" data-era="classic" aria-pressed="false" data-i18n="eraClassic">كلاسيك ≤1969</button>
+            <button type="button" class="filter-chip" data-decade="1970s" data-era="1970s" aria-pressed="false" dir="ltr">1970s</button>
+            <button type="button" class="filter-chip" data-decade="1980s" data-era="1980s" aria-pressed="false" dir="ltr">1980s</button>
+            <button type="button" class="filter-chip" data-decade="1990s" data-era="1990s" aria-pressed="false" dir="ltr">1990s</button>
+            <button type="button" class="filter-chip" data-decade="2000s+" data-era="2000s+" aria-pressed="false" dir="ltr">2000s+</button>
           </div>
           <div class="catalog-status">
             <span class="catalog-reel-dot" aria-hidden="true"></span>
-            <output id="catalog-counter" class="catalog-counter" aria-live="polite">جارٍ فهرسة البكرات...</output>
+            <output id="catalog-counter" class="catalog-counter" aria-live="polite" data-i18n="catalogIndexing">جارٍ فهرسة الأرشيف...</output>
           </div>
         </div>
 
         <div class="filter-row filter-row-categories">
-          <span class="filter-row-label">المجال</span>
+          <span class="filter-row-label" data-i18n="filterCategoryLabel">المجال</span>
           <div id="filter-category" class="filter-group" role="group" aria-label="تصفية حسب الموضوع">
-            <button type="button" class="filter-chip is-active" data-category="all" aria-pressed="true">جميع المواضيع</button>
-            <button type="button" class="filter-chip" data-category="science" aria-pressed="false">العلوم</button>
-            <button type="button" class="filter-chip" data-category="tech" aria-pressed="false">التقنية</button>
-            <button type="button" class="filter-chip" data-category="space" aria-pressed="false">الفضاء</button>
-            <button type="button" class="filter-chip" data-category="society" aria-pressed="false">المجتمع</button>
-            <button type="button" class="filter-chip" data-category="industry" aria-pressed="false">الصناعة</button>
-            <button type="button" class="filter-chip" data-category="health" aria-pressed="false">الصحة</button>
+            <button type="button" class="filter-chip is-active" data-category="all" aria-pressed="true" data-i18n="filterAllCategories">جميع المواضيع</button>
+            <button type="button" class="filter-chip" data-category="psychology" aria-pressed="false" data-i18n="catPsychology">علم النفس والسلوك</button>
+            <button type="button" class="filter-chip" data-category="society" aria-pressed="false" data-i18n="catSociety">المجتمع والإعلام</button>
+            <button type="button" class="filter-chip" data-category="philosophy" aria-pressed="false" data-i18n="catPhilosophy">الفلسفة والوعي</button>
+            <button type="button" class="filter-chip" data-category="ideas" aria-pressed="false" data-i18n="catIdeas">أفكار غير مطروقة</button>
+            <button type="button" class="filter-chip" data-category="science" aria-pressed="false" data-i18n="catScience">ألغاز العلوم</button>
+            <button type="button" class="filter-chip" data-category="tech" aria-pressed="false" data-i18n="catTech">تاريخ التقنية والأفكار</button>
           </div>
 
           <button
@@ -155,11 +175,12 @@
             class="bw-filter-toggle"
             aria-pressed="false"
             title="عرض أفلام الأبيض والأسود فقط"
+            data-i18n-title="filterBwOnlyTitle"
           >
             <span class="bw-switch-track" aria-hidden="true">
               <span class="bw-switch-thumb"></span>
             </span>
-            <span class="bw-switch-label">أبيض وأسود فقط</span>
+            <span class="bw-switch-label" data-i18n="filterBwOnly">أبيض وأسود فقط</span>
           </button>
         </div>
       </div>
@@ -175,10 +196,10 @@
             <div class="bezel-faceplate">
               <div class="bezel-identity">
                 <span class="tally-lamp" aria-hidden="true"></span>
-                <span class="bezel-model-code" dir="ltr">TELECINE-16 · ARCHIVE MONITOR</span>
+                <span class="bezel-model-code" dir="ltr">BAKRA STUDIO · KNOWLEDGE MONITOR</span>
               </div>
               <div class="bezel-stamps">
-                <span id="reel-collection-badge" class="reel-collection-badge">Prelinger Archives</span>
+                <span id="reel-collection-badge" class="reel-collection-badge">Archive Vault</span>
                 <span id="reel-year-stamp" class="reel-year-stamp" dir="ltr">----</span>
               </div>
             </div>
@@ -186,16 +207,40 @@
             <!-- Recessed CRT / Projection Aperture -->
             <div class="screen-housing">
               <div class="screen-aperture">
+                <video
+                  id="video-player"
+                  class="video-player"
+                  controls
+                  playsinline
+                  preload="metadata"
+                  hidden
+                ></video>
+
                 <iframe
                   id="video-iframe"
                   class="video-iframe"
-                  title="مشغل الفيلم التعليمي الأرشيفي من Internet Archive"
+                  title="مشغّل العرض المعرفي من أرشيف البكرة"
                   src="about:blank"
-                  allow="autoplay; fullscreen"
+                  allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
                   allowfullscreen
                   loading="eager"
                   referrerpolicy="no-referrer-when-downgrade"
+                  hidden
                 ></iframe>
+
+                <!-- Live Synced Arabic & English Captions Overlay -->
+                <div
+                  id="live-captions-overlay"
+                  class="live-captions-overlay"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  hidden
+                >
+                  <div class="caption-box">
+                    <p id="caption-line-ar" class="caption-line caption-ar" dir="rtl" hidden></p>
+                    <p id="caption-line-en" class="caption-line caption-en" dir="ltr" hidden></p>
+                  </div>
+                </div>
 
                 <div id="player-placeholder" class="player-placeholder" role="status" aria-live="polite">
                   <div class="leader-ring" aria-hidden="true">
@@ -207,8 +252,8 @@
                       <circle cx="48" cy="48" r="6" fill="currentColor" fill-opacity="0.85" />
                     </svg>
                   </div>
-                  <p class="placeholder-title">جارٍ تجهيز البكرة على جهاز العرض...</p>
-                  <p class="placeholder-subtitle" dir="ltr">LOADING 16MM ARCHIVAL REEL</p>
+                  <p class="placeholder-title" data-i18n="placeholderInitTitle">جارٍ تجهيز البكرة على جهاز العرض...</p>
+                  <p class="placeholder-subtitle" dir="ltr">LOADING MIND-EXPANDING REEL</p>
                 </div>
 
                 <div id="tv-static-overlay" class="tv-static-overlay" aria-hidden="true"></div>
@@ -222,7 +267,7 @@
               <div class="speaker-grille">
                 <span></span><span></span><span></span><span></span><span></span><span></span>
               </div>
-              <span class="bezel-calibration" dir="ltr">24 FPS · OPTICAL SOUND · PUBLIC DOMAIN</span>
+              <span class="bezel-calibration" dir="ltr">IDEAS · PSYCHOLOGY · LIVE AR/EN CC</span>
               <div class="speaker-grille">
                 <span></span><span></span><span></span><span></span><span></span><span></span>
               </div>
@@ -236,12 +281,13 @@
                 type="button"
                 id="btn-random-film"
                 class="btn-random-film"
-                title="تشغيل بكرة تعليمية عشوائية جديدة (المسافة أو R)"
+                title="تشغيل فيلم عشوائي جديد (المسافة أو R)"
+                data-i18n-title="btnRandomTitle"
               >
                 <svg class="btn-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
                   <path d="M3.5 6.2h2.7c1.6 0 2.6.9 3.8 2.9l1.2 1.9c1.1 1.8 2.1 2.8 3.6 2.8h1.7m0 0-2.3-2.2m2.3 2.2-2.3 2.2M3.5 13.8h2.7c1.2 0 2.1-.6 3-1.8m2.2-3.4c.9-1.5 1.8-2.4 3.4-2.4h1.7m0 0-2.3-2.2m2.3 2.2-2.3 2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-                <span>بكرة عشوائية جديدة</span>
+                <span data-i18n="btnRandom">اكتشف فكرة جديدة</span>
                 <kbd class="kbd-hint" dir="ltr">Space</kbd>
               </button>
 
@@ -251,24 +297,26 @@
                   id="btn-prev-film"
                   class="console-btn"
                   title="البكرة السابقة في السجل (السهم الأيمن)"
+                  data-i18n-title="btnPrevTitle"
                   aria-label="البكرة السابقة"
                   disabled
                 >
-                  <svg class="btn-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+                  <svg class="btn-icon directional-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
                     <path d="M8.2 5.2 13 10l-4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
-                  <span>السابقة</span>
+                  <span data-i18n="btnPrev">السابقة</span>
                 </button>
                 <button
                   type="button"
                   id="btn-next-film"
                   class="console-btn"
                   title="البكرة التالية في السجل (السهم الأيسر)"
+                  data-i18n-title="btnNextTitle"
                   aria-label="البكرة التالية"
                   disabled
                 >
-                  <span>التالية</span>
-                  <svg class="btn-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+                  <span data-i18n="btnNext">التالية</span>
+                  <svg class="btn-icon directional-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
                     <path d="M11.8 5.2 7 10l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
                 </button>
@@ -285,7 +333,7 @@
                   <svg class="btn-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
                     <path d="M5 3.5h10a1 1 0 0 1 1 1v12.2l-6-3.4-6 3.4V4.5a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
                   </svg>
-                  <span class="save-btn-label">حفظ</span>
+                  <span class="save-btn-label" data-i18n="btnSave">حفظ</span>
                 </button>
 
                 <button
@@ -293,11 +341,12 @@
                   id="btn-share-film"
                   class="console-btn"
                   title="نسخ رابط مباشر لهذه البكرة"
+                  data-i18n-title="btnShareTitle"
                 >
                   <svg class="btn-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
                     <path d="M8.5 11.5 11.5 8.5M7.2 8.2l-1.7 1.7a3.2 3.2 0 0 0 4.6 4.6l1.7-1.7M12.8 11.8l1.7-1.7a3.2 3.2 0 1 0-4.6-4.6L8.2 7.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
                   </svg>
-                  <span>مشاركة</span>
+                  <span data-i18n="btnShare">مشاركة</span>
                 </button>
 
                 <button
@@ -306,18 +355,51 @@
                   class="console-btn"
                   aria-pressed="false"
                   title="تبديل وضع السينما (T)"
+                  data-i18n-title="btnTheaterTitle"
                 >
                   <svg class="btn-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
                     <rect x="2.8" y="4.5" width="14.4" height="11" rx="1.6" stroke="currentColor" stroke-width="1.5" />
                     <path d="M6.2 7.8v4.4M13.8 7.8v4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
                   </svg>
-                  <span>وضع السينما</span>
+                  <span data-i18n="btnTheater">وضع السينما</span>
                 </button>
               </div>
             </div>
 
+            <!-- Live Captions (AR / EN / Dual) Control Row -->
+            <div class="console-captions-row">
+              <div class="captions-row-left">
+                <span class="effects-label" data-i18n="captionsLabel">الترجمة الحية (CC)</span>
+                <div
+                  id="caption-mode-toggle"
+                  class="caption-switches"
+                  role="group"
+                  aria-label="Live captions mode / وضع الترجمة الحية"
+                >
+                  <button type="button" class="effect-switch" data-cc="off" aria-pressed="false">
+                    <span class="switch-indicator" aria-hidden="true"></span>
+                    <span data-i18n="ccOff">إيقاف</span>
+                  </button>
+                  <button type="button" class="effect-switch" data-cc="ar" aria-pressed="false">
+                    <span class="switch-indicator" aria-hidden="true"></span>
+                    <span data-i18n="ccAr">عربي</span>
+                  </button>
+                  <button type="button" class="effect-switch" data-cc="en" aria-pressed="false">
+                    <span class="switch-indicator" aria-hidden="true"></span>
+                    <span data-i18n="ccEn" dir="ltr">EN</span>
+                  </button>
+                  <button type="button" class="effect-switch is-active" data-cc="both" aria-pressed="true">
+                    <span class="switch-indicator" aria-hidden="true"></span>
+                    <span data-i18n="ccBoth">عربي + EN</span>
+                    <kbd class="kbd-mini" dir="ltr">V</kbd>
+                  </button>
+                </div>
+              </div>
+              <span id="caption-status" class="caption-status-badge" aria-live="polite" data-i18n="ccStatusIdle">جاهز للترجمة الحية</span>
+            </div>
+
             <div class="console-effects-row">
-              <span class="effects-label">مؤثرات العرض</span>
+              <span class="effects-label" data-i18n="effectsLabel">مؤثرات العرض</span>
               <div class="effects-switches" role="group" aria-label="فلاتر الصورة القديمة">
                 <button
                   type="button"
@@ -325,9 +407,10 @@
                   class="effect-switch"
                   aria-pressed="false"
                   title="عرض بالأبيض والأسود (B)"
+                  data-i18n-title="effectBwTitle"
                 >
                   <span class="switch-indicator" aria-hidden="true"></span>
-                  <span>أبيض وأسود</span>
+                  <span data-i18n="effectBw">أبيض وأسود</span>
                   <kbd class="kbd-mini" dir="ltr">B</kbd>
                 </button>
                 <button
@@ -336,9 +419,10 @@
                   class="effect-switch is-active"
                   aria-pressed="true"
                   title="خطوط مسح شاشة CRT الكلاسيكية (C)"
+                  data-i18n-title="effectCrtTitle"
                 >
                   <span class="switch-indicator" aria-hidden="true"></span>
-                  <span>خطوط CRT</span>
+                  <span data-i18n="effectCrt">خطوط CRT</span>
                   <kbd class="kbd-mini" dir="ltr">C</kbd>
                 </button>
                 <button
@@ -347,9 +431,10 @@
                   class="effect-switch"
                   aria-pressed="false"
                   title="لون السيبيا الدافئ للأرشيف"
+                  data-i18n-title="effectSepiaTitle"
                 >
                   <span class="switch-indicator" aria-hidden="true"></span>
-                  <span>سيبيا أرشيفي</span>
+                  <span data-i18n="effectSepia">سيبيا أرشيفي</span>
                 </button>
               </div>
             </div>
@@ -357,46 +442,52 @@
         </section>
 
         <!-- Physical Library Film Index Card -->
-        <aside class="index-card" aria-label="بطاقة الفهرس الأرشيفي للبكرة الحالية">
+        <aside class="index-card" aria-label="بطاقة الفكرة والفهرس الأرشيفي للعرض الحالي">
           <div class="index-card-header">
-            <span class="index-card-tag">بطاقة الفهرس الأرشيفي</span>
+            <span class="index-card-tag" data-i18n="indexCardTag">بطاقة الفكرة والأرشيف</span>
             <span id="film-meta-bw" class="film-color-tag">أبيض وأسود</span>
           </div>
 
           <div class="index-card-titles">
-            <h2 id="film-ar-title" class="film-ar-title">جارٍ اختيار بكرة من الفهرس...</h2>
-            <p id="film-en-title" class="film-en-title" dir="ltr">Loading archival reel title...</p>
+            <h2 id="film-ar-title" class="film-ar-title">جارٍ اختيار عرض معرفي نادر...</h2>
+            <p id="film-en-title" class="film-en-title" dir="ltr">Loading mind-expanding reel...</p>
           </div>
 
-          <dl class="index-meta-ledger" aria-label="بيانات البكرة الفنية">
+          <dl class="index-meta-ledger" aria-label="بيانات العرض الفنية">
             <div class="meta-cell">
-              <dt>سنة الإنتاج</dt>
+              <dt data-i18n="metaYear">سنة الإنتاج</dt>
               <dd id="film-meta-year" class="mono-val" dir="ltr">—</dd>
             </div>
             <div class="meta-cell">
-              <dt>المدة</dt>
+              <dt data-i18n="metaRuntime">المدة</dt>
               <dd id="film-meta-runtime" class="mono-val" dir="ltr">—</dd>
             </div>
             <div class="meta-cell">
-              <dt>المجال</dt>
+              <dt data-i18n="metaCategory">المجال</dt>
               <dd id="film-meta-category">—</dd>
             </div>
             <div class="meta-cell">
-              <dt>المجموعة</dt>
+              <dt data-i18n="metaCollection">المصدر</dt>
               <dd id="film-meta-collection">—</dd>
             </div>
           </dl>
 
           <div class="index-card-body">
+            <!-- Mind-Expanding Key Takeaway Callout -->
+            <div id="film-takeaway-box" class="takeaway-callout" hidden>
+              <span class="takeaway-heading" data-i18n="takeawayHeading">الفكرة الجديدة التي ستخرج بها</span>
+              <p id="film-takeaway-text" class="takeaway-text"></p>
+            </div>
+
             <div class="summary-block">
-              <h3 class="card-section-heading">ماذا يعلّم هذا الفيلم؟</h3>
+              <h3 class="card-section-heading" data-i18n="cardSummaryHeading">لماذا هذا العرض مثير للاهتمام؟</h3>
               <p id="film-ar-summary" class="film-ar-summary">
-                يتم الآن سحب بطاقة البكرة التعليمية من الأرشيف وتجهيز العرض على جهاز 16مم.
+                يتم الآن سحب بطاقة العرض من الأرشيف وتجهيز المشاهدة مع الترجمة الحية.
               </p>
             </div>
 
             <div class="en-notes-block">
-              <span class="en-notes-label" dir="ltr">ORIGINAL ARCHIVAL CATALOG NOTE</span>
+              <span id="film-notes-label" class="en-notes-label" dir="ltr">ORIGINAL ARCHIVAL CATALOG NOTE</span>
               <p id="film-en-description" class="film-en-description" dir="ltr">
                 Original archival description will appear here once the reel loads.
               </p>
@@ -411,7 +502,7 @@
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span>المصدر الأصلي على Internet Archive</span>
+              <span id="film-archive-link-text" data-i18n="archiveSourceLink">المصدر الأصلي على Internet Archive</span>
               <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
                 <path d="M11.5 4.5h4v4M15.3 4.7 9.5 10.5M8.5 5.5H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 15.5h7a1.5 1.5 0 0 0 1.5-1.5v-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
@@ -423,8 +514,8 @@
       <!-- Session Watch History Filmstrip -->
       <section class="history-section" aria-label="سجل البكرات المعروضة في هذه الجلسة">
         <div class="history-header">
-          <h3 class="history-heading">شريط الجلسة — البكرات التي شاهدتها مؤخراً</h3>
-          <span class="history-caption" dir="ltr">16MM SESSION REEL STRIP</span>
+          <h3 class="history-heading" data-i18n="historyHeading">شريط الجلسة — البكرات التي شاهدتها مؤخراً</h3>
+          <span class="history-caption" dir="ltr">SESSION SCREENING STRIP</span>
         </div>
         <div class="filmstrip-frame">
           <div id="session-history-strip" class="session-history-strip" role="list">
@@ -437,11 +528,15 @@
     <footer class="site-footer">
       <div class="footer-inner">
         <p class="footer-note">
-          أرشيف البكرة — جميع الأفلام التعليمية متاحة ضمن الملكية العامة والأرشيف المفتوح عبر
+          <span data-i18n="footerNotePrefix">أرشيف البكرة — سينما الأفكار النادرة وعلم النفس والمعرفة العميقة عبر أرشيفات مفتوحة من</span>
           <a href="https://archive.org/details/movies" target="_blank" rel="noopener noreferrer">Internet Archive</a>.
         </p>
         <p class="footer-shortcuts-hint">
-          اضغط <kbd dir="ltr">Space</kbd> لبكرة عشوائية · <kbd dir="ltr">T</kbd> لوضع السينما · <kbd dir="ltr">S</kbd> للحفظ
+          <span data-i18n="footerShortcutsPrefix">اضغط</span>
+          <kbd dir="ltr">Space</kbd> <span data-i18n="footerShortcutRandom">لفكرة عشوائية</span> ·
+          <kbd dir="ltr">V</kbd> <span data-i18n="footerShortcutCaptions">للترجمة الحية</span> ·
+          <kbd dir="ltr">T</kbd> <span data-i18n="footerShortcutTheater">لوضع السينما</span> ·
+          <kbd dir="ltr">S</kbd> <span data-i18n="footerShortcutSave">للحفظ</span>
         </p>
       </div>
     </footer>
@@ -459,8 +554,8 @@
     <div class="drawer-panel">
       <div class="drawer-header">
         <div>
-          <h2 id="saved-drawer-title" class="drawer-title">البكرات المحفوظة</h2>
-          <p class="drawer-subtitle">قائمتك الشخصية المحفوظة محلياً في المتصفح</p>
+          <h2 id="saved-drawer-title" class="drawer-title" data-i18n="drawerTitle">البكرات المحفوظة</h2>
+          <p class="drawer-subtitle" data-i18n="drawerSubtitle">قائمتك الشخصية المحفوظة محلياً في المتصفح</p>
         </div>
         <button
           type="button"
@@ -480,9 +575,9 @@
             <circle cx="24" cy="24" r="19" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3" />
             <circle cx="24" cy="24" r="5" stroke="currentColor" stroke-width="1.5" />
           </svg>
-          <p class="empty-title">لم تحفظ أي بكرة بعد</p>
-          <p class="empty-desc">
-            اضغط على زر «حفظ» أسفل الشاشة أو مفتاح <kbd dir="ltr">S</kbd> لإضافة الأفلام النادرة إلى مكتبتك هنا.
+          <p class="empty-title" data-i18n="drawerEmptyTitle">لم تحفظ أي بكرة بعد</p>
+          <p class="empty-desc" data-i18n="drawerEmptyDesc">
+            اضغط على زر «حفظ» أسفل الشاشة أو مفتاح S لإضافة الأفكار والعروض النادرة إلى مكتبتك هنا.
           </p>
         </div>
 
@@ -492,7 +587,7 @@
       </div>
 
       <div class="drawer-footer">
-        <button type="button" id="btn-clear-saved" class="btn-danger-subtle">
+        <button type="button" id="btn-clear-saved" class="btn-danger-subtle" data-i18n="drawerClearAll">
           مسح جميع البكرات المحفوظة
         </button>
       </div>
@@ -511,8 +606,8 @@
     <div class="modal-dialog">
       <div class="modal-header">
         <div>
-          <span class="modal-kicker" dir="ltr">BAKRA ARCHIVE · PUBLIC DOMAIN CINEMA</span>
-          <h2 id="about-modal-title" class="modal-title">عن أرشيف البكرة ومصادر الأفلام</h2>
+          <span class="modal-kicker" dir="ltr">BAKRA ARCHIVE · RARE IDEAS &amp; KNOWLEDGE CINEMA</span>
+          <h2 id="about-modal-title" class="modal-title" data-i18n="aboutTitle">عن أرشيف البكرة ورسالته</h2>
         </div>
         <button
           type="button"
@@ -527,49 +622,53 @@
       </div>
 
       <div class="modal-body">
-        <p class="about-lead">
-          «أرشيف البكرة» نافذة عربية مخصصة لاستكشاف كنوز الأفلام التعليمية والعلمية والصناعية النادرة التي صُوّرت على بكرات 16مم بين عامي 1920 و1989، وتُبث مباشرة من خوادم أرشيف الإنترنت (Internet Archive) ضمن الملكية العامة.
+        <p class="about-lead" data-i18n="aboutLead">
+          «أرشيف البكرة» مساحة سينمائية ثنائية اللغة مخصصة لاكتشاف الأفكار غير المطروقة والتجارب النفسية والاجتماعية النادرة، والحوارات الفلسفية العميقة، وألغاز العلوم وتاريخ التقنية — لتخرج من كل مشاهدة بفكرة جديدة تغيّر نظرتك، مع ترجمة حية بالعربية والإنجليزية.
         </p>
 
         <div class="about-section">
-          <h3 class="about-heading">المجموعات الأرشيفية المعتمدة</h3>
+          <h3 class="about-heading" data-i18n="aboutCollectionsHeading">مصادر وأرشيفات المعرفة المعتمدة</h3>
           <ul class="collections-list">
-            <li><strong>Prelinger Archives</strong> — أفلام الفصول الدراسية، التوعية الاجتماعية، والعلوم الصناعية الأمريكية.</li>
-            <li><strong>A/V Geeks</strong> — أرشيف نادر للأفلام التربوية والصحية والمدرسية من القرن العشرين.</li>
-            <li><strong>Computer Chronicles</strong> — حلقات تاريخية نادرة عن بدايات الحاسوب الشخصي والتقنية في الثمانينيات.</li>
-            <li><strong>FedFlix &amp; NASA</strong> — أفلام حكومية ووثائقية أصلية حول الفضاء والهندسة والعلوم التطبيقية.</li>
+            <li><strong>BBC &amp; Thinker Archives</strong> — <span data-i18n="aboutColBbc">مقابلات وحوارات تاريخية نادرة مع أبرز علماء النفس والفلاسفة والمفكرين.</span></li>
+            <li><strong>Stanford, MIT &amp; Labs</strong> — <span data-i18n="aboutColUniv">محاضرات وتجارب معمّقة في السلوك البشري والإدراك وعلم النفس والعلوم.</span></li>
+            <li><strong>Psych &amp; Media Vaults</strong> — <span data-i18n="aboutColVault">تجارب اجتماعية وتوثيقات نادرة في الإعلام والإقناع والأفكار غير التقليدية.</span></li>
+            <li><strong>Internet Archive &amp; YouTube</strong> — <span data-i18n="aboutColDeep">كنوز أرشيفية مفتوحة ومختارات فكرية موثقة من Internet Archive وYouTube.</span></li>
           </ul>
         </div>
 
         <div class="about-section">
-          <h3 class="about-heading">اختصارات لوحة المفاتيح</h3>
+          <h3 class="about-heading" data-i18n="aboutShortcutsHeading">اختصارات لوحة المفاتيح</h3>
           <div class="shortcuts-grid">
             <div class="shortcut-item">
-              <span>بكرة عشوائية جديدة</span>
+              <span data-i18n="shortcutRandom">فكرة / بكرة عشوائية جديدة</span>
               <span class="shortcut-keys"><kbd dir="ltr">Space</kbd> / <kbd dir="ltr">R</kbd></span>
             </div>
             <div class="shortcut-item">
-              <span>السابقة / التالية في السجل</span>
+              <span data-i18n="shortcutHistory">السابقة / التالية في السجل</span>
               <span class="shortcut-keys"><kbd dir="ltr">→</kbd> / <kbd dir="ltr">←</kbd></span>
             </div>
             <div class="shortcut-item">
-              <span>حفظ أو إزالة البكرة</span>
+              <span data-i18n="shortcutCaptions">تبديل الترجمة الحية (CC)</span>
+              <span class="shortcut-keys"><kbd dir="ltr">V</kbd></span>
+            </div>
+            <div class="shortcut-item">
+              <span data-i18n="shortcutSave">حفظ أو إزالة البكرة</span>
               <span class="shortcut-keys"><kbd dir="ltr">S</kbd></span>
             </div>
             <div class="shortcut-item">
-              <span>فلتر الأبيض والأسود</span>
+              <span data-i18n="shortcutBw">فلتر الأبيض والأسود</span>
               <span class="shortcut-keys"><kbd dir="ltr">B</kbd></span>
             </div>
             <div class="shortcut-item">
-              <span>خطوط شاشة CRT</span>
+              <span data-i18n="shortcutCrt">خطوط شاشة CRT</span>
               <span class="shortcut-keys"><kbd dir="ltr">C</kbd></span>
             </div>
             <div class="shortcut-item">
-              <span>وضع السينما المركّز</span>
+              <span data-i18n="shortcutTheater">وضع السينما المركّز</span>
               <span class="shortcut-keys"><kbd dir="ltr">T</kbd></span>
             </div>
             <div class="shortcut-item">
-              <span>إغلاق النوافذ / وضع السينما</span>
+              <span data-i18n="shortcutEsc">إغلاق النوافذ / وضع السينما</span>
               <span class="shortcut-keys"><kbd dir="ltr">Esc</kbd></span>
             </div>
           </div>

@@ -6,6 +6,10 @@
 
 export const STORAGE_KEY_SAVED = 'bakra_saved_films_v1';
 export const STORAGE_KEY_EFFECTS = 'bakra_visual_effects_v1';
+export const STORAGE_KEY_CAPTIONS = 'bakra_caption_mode_v1';
+
+const VALID_CAPTION_MODES = ['off', 'ar', 'en', 'both'];
+const DEFAULT_CAPTION_MODE = 'both';
 
 const MAX_HISTORY_ITEMS = 50;
 
@@ -47,18 +51,56 @@ function safeWriteStorage(key, value) {
   }
 }
 
+const VALID_ERAS = new Set(['classic', '1970s', '1980s', '1990s', '2000s+']);
+
+export function deriveEra(film) {
+  if (film && typeof film.era === 'string' && VALID_ERAS.has(film.era)) {
+    return film.era;
+  }
+  if (film && typeof film.year === 'number' && Number.isFinite(film.year)) {
+    if (film.year <= 1969) return 'classic';
+    if (film.year <= 1979) return '1970s';
+    if (film.year <= 1989) return '1980s';
+    if (film.year <= 1999) return '1990s';
+    return '2000s+';
+  }
+  if (film && typeof film.decade === 'string' && film.decade) {
+    if (VALID_ERAS.has(film.decade)) return film.decade;
+    const match = film.decade.match(/^(\d{4})s$/);
+    if (match) {
+      const y = Number(match[1]);
+      if (y <= 1969) return 'classic';
+      if (y <= 1979) return '1970s';
+      if (y <= 1989) return '1980s';
+      if (y <= 1999) return '1990s';
+      return '2000s+';
+    }
+  }
+  return '';
+}
+
 function sanitizeFilmForStorage(film) {
   if (!film || typeof film !== 'object' || !film.id) return null;
+  const year = typeof film.year === 'number' && Number.isFinite(film.year) ? film.year : null;
+  const source = film.source === 'youtube' ? 'youtube' : 'archive';
+  const youtubeId = film.youtubeId ? String(film.youtubeId) : null;
+  const era = deriveEra(film);
   return {
     id: String(film.id),
+    source,
+    youtubeId,
     title: String(film.title || film.id),
     arTitle: String(film.arTitle || film.title || film.id),
-    year: typeof film.year === 'number' && Number.isFinite(film.year) ? film.year : null,
-    decade: String(film.decade || ''),
-    category: String(film.category || 'science'),
+    year,
+    era,
+    decade: String(film.decade || (year ? `${Math.floor(year / 10) * 10}s` : '')),
+    category: String(film.category || 'psychology'),
     collection: String(film.collection || 'prelinger'),
     runtime: String(film.runtime || 'غير محدد'),
     isBW: Boolean(film.isBW),
+    hasTranscript: Boolean(film.hasTranscript),
+    arTakeaway: String(film.arTakeaway || ''),
+    enTakeaway: String(film.enTakeaway || ''),
     description: String(film.description || ''),
     arSummary: String(film.arSummary || ''),
   };
@@ -92,6 +134,11 @@ function loadVisualEffectsFromStorage() {
   };
 }
 
+function loadCaptionModeFromStorage() {
+  const stored = safeReadStorage(STORAGE_KEY_CAPTIONS, DEFAULT_CAPTION_MODE);
+  return VALID_CAPTION_MODES.includes(stored) ? stored : DEFAULT_CAPTION_MODE;
+}
+
 export const state = {
   curatedFilms: [],
   liveFilms: [],
@@ -103,6 +150,7 @@ export const state = {
   historyIndex: -1,
   savedFilms: loadSavedFilmsFromStorage(),
   visualEffects: loadVisualEffectsFromStorage(),
+  captionMode: loadCaptionModeFromStorage(),
   isLoadingLive: false,
 };
 
@@ -154,7 +202,13 @@ export function deriveDecade(film) {
 export function matchesFilters(film, filters = state.filters) {
   if (!film) return false;
   if (filters.decade && filters.decade !== 'all') {
-    if (deriveDecade(film) !== filters.decade) return false;
+    const target = filters.decade;
+    const filmEra = deriveEra(film);
+    if (VALID_ERAS.has(target)) {
+      if (filmEra !== target) return false;
+    } else if (deriveDecade(film) !== target) {
+      return false;
+    }
   }
   if (filters.category && filters.category !== 'all') {
     if (film.category !== filters.category) return false;
@@ -364,6 +418,26 @@ export function toggleVisualEffect(effectKey) {
   if (!(effectKey in DEFAULT_VISUAL_EFFECTS)) return false;
   const next = !state.visualEffects[effectKey];
   return setVisualEffect(effectKey, next);
+}
+
+/* ---------- Live Captions Mode (localStorage) ---------- */
+
+export function getCaptionMode() {
+  return state.captionMode;
+}
+
+export function setCaptionMode(mode) {
+  if (!VALID_CAPTION_MODES.includes(mode)) return state.captionMode;
+  state.captionMode = mode;
+  safeWriteStorage(STORAGE_KEY_CAPTIONS, mode);
+  return state.captionMode;
+}
+
+export function cycleCaptionMode() {
+  const order = ['both', 'ar', 'en', 'off'];
+  const idx = order.indexOf(state.captionMode);
+  const next = order[(idx + 1) % order.length];
+  return setCaptionMode(next);
 }
 
 export function findFilmById(id) {
